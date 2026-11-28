@@ -4,7 +4,7 @@ import { Group, Object3D, Vector3 } from 'three'
 import { Character } from './Player'
 import { hash } from './lowpoly'
 import { randomPathPoint, resolveCollisions } from './townPlan'
-import { clickBlocked } from './touchGesture'
+import { clickBlocked, reportInteraction } from './touchGesture'
 import { useApp } from '../store'
 
 /** 주민 위치 (선택 표시 고리가 따라간다) */
@@ -40,6 +40,7 @@ function Npc({ name, index }: { name: string; index: number }) {
     if (clickBlocked(e.delta)) return
     e.stopPropagation()
     useApp.getState().select({ kind: 'npc', name })
+    reportInteraction('tap')
   }
 
   useFrame((_, rawDt) => {

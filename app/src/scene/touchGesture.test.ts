@@ -32,15 +32,17 @@ describe('TouchGesture', () => {
   /** 여러 프레임의 회전량·배율 합 */
   const run = (g: TouchGesture, steps: Step[]) => {
     let dx = 0
+    let twist = 0
     let scale = 1
     for (const [a, b] of steps) {
       const r = frame(g, a, b)
       if (r?.type === 'multi') {
         dx += r.dx
+        twist += r.twist
         scale *= r.scale
       }
     }
-    return { dx, scale }
+    return { dx, twist, scale }
   }
   const twoFingers = () => {
     const g = new TouchGesture()
@@ -108,6 +110,48 @@ describe('TouchGesture', () => {
     const { dx, scale } = run(g, Array.from({ length: 10 }, (_, i): Step => [[100, 200 + (i + 1) * 8], [200, 200 + (i + 1) * 8]]))
     expect(dx).toBe(0)
     expect(scale).toBe(1)
+  })
+
+  /** 가운데 (150,200), 반지름 r 인 원 위에서 두 손가락을 angle 만큼 돌린 위치 */
+  const around = (angle: number, r = 50): Step => [
+    [150 - r * Math.cos(angle), 200 - r * Math.sin(angle)],
+    [150 + r * Math.cos(angle), 200 + r * Math.sin(angle)],
+  ]
+
+  it('두 손가락을 비틀면 돌린 각도만큼 회전, 확대는 없다', () => {
+    const g = twoFingers()
+    const { twist, scale, dx } = run(g, Array.from({ length: 12 }, (_, i) => around(((i + 1) * Math.PI) / 48)))
+    expect(twist).toBeCloseTo(Math.PI / 4) // 45도
+    expect(scale).toBe(1)
+    expect(dx).toBe(0)
+  })
+
+  it('반시계로 비틀면 음수', () => {
+    const g = twoFingers()
+    const { twist } = run(g, Array.from({ length: 6 }, (_, i) => around((-(i + 1) * Math.PI) / 36)))
+    expect(twist).toBeCloseTo(-Math.PI / 6)
+  })
+
+  it('5도 미만 비틀기는 무시 (핀치 중 손가락 기울어짐)', () => {
+    const g = twoFingers()
+    const { twist, scale } = run(g, [around(0.03, 60), around(0.06, 70), around(0.08, 80)])
+    expect(twist).toBe(0)
+    expect(scale).toBeCloseTo(160 / 100)
+  })
+
+  it('비틀며 벌리면 회전과 확대가 함께 된다', () => {
+    const g = twoFingers()
+    const { twist, scale } = run(g, Array.from({ length: 10 }, (_, i) => around(((i + 1) * Math.PI) / 30, 50 + (i + 1) * 6)))
+    expect(twist).toBeGreaterThan(0.25)
+    expect(scale).toBeGreaterThan(1.4)
+  })
+
+  it('손가락이 아주 가까우면 비틀기를 세지 않는다', () => {
+    const g = new TouchGesture()
+    g.down(1, 140, 200)
+    g.down(2, 160, 200)
+    const { twist } = run(g, Array.from({ length: 6 }, (_, i) => around(((i + 1) * Math.PI) / 12, 10)))
+    expect(twist).toBe(0)
   })
 
   it('두 손가락 중 하나를 떼도 남은 손가락으로 팬·탭이 되지 않는다', () => {

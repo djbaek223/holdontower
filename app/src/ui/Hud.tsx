@@ -1,8 +1,58 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { getBuilding } from '../config/buildings'
 import { cameraRig, player, useApp } from '../store'
 import { api, LOGIN_ENABLED } from '../lib/api'
 import { MyInfo } from './MyInfo'
+import { onInteraction, type Interaction } from '../scene/touchGesture'
+
+const IS_TOUCH = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+const HINT_SEEN_KEY = 'sbc.touchHintSeen'
+const TOUCH_HINT = ['탭: 이동/선택', '드래그: 화면 이동', '핀치: 확대/축소', '두 손가락 회전: 시점 회전']
+
+/**
+ * 터치 안내: 처음 들어왔을 때만 펼쳐 두고, 서로 다른 조작을 두 가지 해 보면(또는 첫 조작 15초 뒤) 접는다.
+ * 도움말(?) 버튼으로 다시 펼치면 8초 뒤나 다음 조작 때 접는다. 데스크톱은 늘 짧은 안내를 보여 준다.
+ */
+function useTouchHint() {
+  const [open, setOpen] = useState(() => {
+    if (!IS_TOUCH) return false
+    try {
+      return localStorage.getItem(HINT_SEEN_KEY) !== '1'
+    } catch {
+      return true
+    }
+  })
+  const reopened = useRef(false)
+  useEffect(() => {
+    if (!open) return
+    const kinds = new Set<Interaction>()
+    let timer = 0
+    const close = () => {
+      setOpen(false)
+      try {
+        localStorage.setItem(HINT_SEEN_KEY, '1')
+      } catch {
+        /* 저장이 막혀 있으면 다음에 또 보여 준다 */
+      }
+    }
+    if (reopened.current) timer = window.setTimeout(close, 8000)
+    const off = onInteraction((k) => {
+      if (kinds.has(k)) return
+      kinds.add(k)
+      if (reopened.current || kinds.size >= 2) close()
+      else if (!timer) timer = window.setTimeout(close, 15000)
+    })
+    return () => {
+      off()
+      window.clearTimeout(timer)
+    }
+  }, [open])
+  const show = () => {
+    reopened.current = true
+    setOpen(true)
+  }
+  return { open, show }
+}
 
 const KEYMAP: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
@@ -81,6 +131,7 @@ export function Hud({ nickname }: { nickname: string }) {
   const selected = useApp((s) => s.selected)
   const select = useApp((s) => s.select)
   const cameraFree = useApp((s) => s.cameraFree)
+  const hint = useTouchHint()
 
   return (
     <>
@@ -104,35 +155,44 @@ export function Hud({ nickname }: { nickname: string }) {
         </span>
       </header>
 
-      {!inside && (
-        <p className="hint">
-          <span className="fine">땅을 클릭해 이동 · 드래그 회전 · 휠 줌 · WASD/화살표</span>
-          <span className="coarse">
-            {['탭해서 이동', '드래그로 화면 이동', '두 손가락 드래그로 회전', '핀치로 확대/축소'].map((t, i) => (
-              <span key={t} className="hint-item">
-                {i > 0 && ' · '}
-                {t}
-              </span>
-            ))}
-          </span>
+      {!inside && !IS_TOUCH && (
+        <p className="hint">땅을 클릭해 이동 · 드래그 회전 · 휠 줌 · WASD/화살표</p>
+      )}
+
+      {!inside && IS_TOUCH && hint.open && (
+        <p className="hint touch" role="note">
+          {TOUCH_HINT.map((t, i) => (
+            // 항목 사이 공백은 span 밖에 둬야 그 자리에서 줄이 바뀔 수 있다
+            <Fragment key={t}>
+              {i > 0 && ' '}
+              <span className="hint-item">{i > 0 ? `· ${t}` : t}</span>
+            </Fragment>
+          ))}
         </p>
       )}
 
       {!inside && (
-        <button
-          className={`focus-me ${cameraFree ? 'away' : ''}`}
-          onClick={() => {
-            cameraRig.focusRequested = true
-          }}
-          aria-label="카메라를 내 캐릭터로"
-          title="내 캐릭터 보기"
-        >
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-            <circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
-            <circle cx="12" cy="12" r="2.4" fill="currentColor" />
-            <path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </button>
+        <div className="map-tools">
+          {IS_TOUCH && !hint.open && (
+            <button className="map-tool help" onClick={hint.show} aria-label="조작 방법 보기" title="조작 방법">
+              ?
+            </button>
+          )}
+          <button
+            className={`map-tool focus-me ${cameraFree ? 'away' : ''}`}
+            onClick={() => {
+              cameraRig.focusRequested = true
+            }}
+            aria-label="내 캐릭터 위치로 카메라 이동"
+            title="내 캐릭터 보기"
+          >
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
+              <circle cx="12" cy="12" r="2.4" fill="currentColor" />
+              <path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
       )}
 
       {selected && !inside && (

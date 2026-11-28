@@ -3,7 +3,8 @@
  *
  * - 한 손가락: 10px 안에서 떼면 탭(이동·선택), 넘으면 화면 이동(팬)
  * - 두 손가락: 회전과 확대·축소를 따로 알아본다 (처음 판정에 묶이지 않는다)
- *     두 손가락이 같은 쪽으로 좌우로 움직인 만큼 → 회전
+ *     두 손가락을 비틀어 돌린 각도 → 그만큼 시점 회전 (손가락을 따라 지도가 돈다)
+ *     두 손가락을 나란히 좌우로 끈 만큼 → 시점 회전 (보조 방식)
  *     손가락 간격이 바뀐 만큼 → 확대·축소 (두 손가락 가운데를 향해)
  *   먼저 시작된 쪽이 있으면 다른 쪽은 더 크게 움직여야 켜져서, 회전 중 손가락 간격이 조금 흔들려도 확대되지 않는다.
  * - 끌기나 두 손가락이 시작되면 그 제스처는 탭이 아니다. 손가락을 모두 뗄 때까지 탭·이동을 막고,
@@ -12,6 +13,9 @@
 
 export const TAP_SLOP = 10 // px: 이보다 덜 움직이면 탭
 export const ROTATE_START = 10 // px: 두 손가락을 같은 쪽으로 이만큼 끌면 회전 시작
+export const TWIST_START = 0.12 // rad(약 7도): 두 손가락을 이만큼 비틀면 회전 시작
+/** 손가락이 이보다 가까우면 각도가 흔들려 비틀기를 세지 않는다 */
+const TWIST_MIN_DIST = 40
 export const ZOOM_START = 12 // px: 손가락 간격이 이만큼 바뀌면 확대·축소 시작
 /** 다른 쪽 제스처가 이미 진행 중일 때 문턱을 몇 배로 할지 */
 export const SECOND_GESTURE_FACTOR = 3
@@ -21,8 +25,11 @@ type Pt = { x: number; y: number }
 
 export type GestureAction =
   | { type: 'pan'; from: Pt; to: Pt }
-  /** 두 손가락: dx 만큼 회전(px), mid 를 향해 scale 배 확대 */
-  | { type: 'multi'; dx: number; scale: number; mid: Pt }
+  /**
+   * 두 손가락. 모두 mid(두 손가락 가운데)를 기준으로:
+   * twist = 손가락을 비튼 각도(rad, 화면에서 시계 방향이 +), dx = 나란히 좌우로 끈 거리(px), scale = 확대 배율
+   */
+  | { type: 'multi'; twist: number; dx: number; scale: number; mid: Pt }
 
 type Mode = 'idle' | 'pending' | 'pan' | 'multi' | 'done'
 
@@ -37,6 +44,8 @@ export class TouchGesture {
   private startDist = 0
   private lastDist = 0
   private sideways = 0
+  private twisted = 0
+  private lastAngle = 0
   private rotating = false
   private zooming = false
   /** 회전이 켜질 때 쌓인 이동을 이미 반영했는지 */
@@ -68,6 +77,8 @@ export class TouchGesture {
       this.multiLast = this.two()
       this.startDist = this.lastDist = this.pair().dist
       this.sideways = 0
+      this.twisted = 0
+      this.lastAngle = this.angle()
       this.rotating = this.zooming = this.sidewaysApplied = false
     } else {
       // 세 손가락 이상은 무시하되 탭은 취소
@@ -106,14 +117,21 @@ export class TouchGesture {
     this.multiLast = [a, b]
     const dxa = a.x - pa.x
     const dxb = b.x - pb.x
-    // 두 손가락이 같은 쪽으로 움직였을 때만, 덜 움직인 손가락만큼을 회전으로 본다 (벌리기·오므리기는 반대쪽이라 0)
+    // 나란히 끌기: 두 손가락이 같은 쪽으로 움직였을 때 덜 움직인 손가락만큼 (벌리기·비틀기는 반대쪽이라 0)
     const parallel = Math.sign(dxa) === Math.sign(dxb) ? Math.sign(dxa) * Math.min(Math.abs(dxa), Math.abs(dxb)) : 0
-    this.sideways += parallel
     const { mid, dist } = this.pair()
+    // 비틀기: 두 손가락을 잇는 선의 각도 변화
+    const ang = this.angle()
+    let dAng = ang - this.lastAngle
+    dAng = Math.atan2(Math.sin(dAng), Math.cos(dAng))
+    this.lastAngle = ang
+    if (dist < TWIST_MIN_DIST) dAng = 0
+    this.sideways += parallel
+    this.twisted += dAng
 
     if (!this.rotating) {
-      const need = this.zooming ? ROTATE_START * SECOND_GESTURE_FACTOR : ROTATE_START
-      if (Math.abs(this.sideways) >= need) this.rotating = true
+      const k = this.zooming ? SECOND_GESTURE_FACTOR : 1
+      if (Math.abs(this.twisted) >= TWIST_START * k || Math.abs(this.sideways) >= ROTATE_START * k) this.rotating = true
     }
     if (!this.zooming) {
       const need = this.rotating ? ZOOM_START * SECOND_GESTURE_FACTOR : ZOOM_START
@@ -126,11 +144,16 @@ export class TouchGesture {
 
     const scale = this.zooming && this.lastDist > 0 ? dist / this.lastDist : 1
     if (this.zooming) this.lastDist = dist
-    // 회전이 막 켜진 프레임에는 문턱까지 끈 만큼을 한 번에 돌린다
-    const dx = this.rotating ? (this.sidewaysApplied ? parallel : this.sideways) : 0
-    if (this.rotating) this.sidewaysApplied = true
-    if (dx === 0 && scale === 1) return null
-    return { type: 'multi', dx, scale, mid }
+    let twist = 0
+    let dx = 0
+    if (this.rotating) {
+      // 회전이 막 켜진 프레임에는 문턱까지 움직인 만큼을 한 번에 반영해 손가락과 어긋나지 않게
+      twist = this.sidewaysApplied ? dAng : this.twisted
+      dx = this.sidewaysApplied ? parallel : this.sideways
+      this.sidewaysApplied = true
+    }
+    if (twist === 0 && dx === 0 && scale === 1) return null
+    return { type: 'multi', twist, dx, scale, mid }
   }
 
   up(id: number, now: number) {
@@ -163,6 +186,11 @@ export class TouchGesture {
     return [{ ...a }, { ...b }]
   }
 
+  private angle() {
+    const [a, b] = this.two()
+    return Math.atan2(b.y - a.y, b.x - a.x)
+  }
+
   private pair() {
     const [a, b] = this.two()
     return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist: Math.hypot(a.x - b.x, a.y - b.y) }
@@ -178,4 +206,17 @@ export const lastPointer = { type: 'mouse' as string }
 export function clickBlocked(delta: number) {
   if (lastPointer.type === 'touch') return townGesture.tapBlocked(performance.now())
   return delta > 6 // 마우스 드래그(카메라 회전)는 이동 아님
+}
+
+/** 마을에서 한 조작 종류 (안내 문구를 언제 줄일지 정하는 데 쓴다) */
+export type Interaction = 'tap' | 'pan' | 'zoom' | 'rotate'
+const interactionListeners = new Set<(k: Interaction) => void>()
+export function onInteraction(fn: (k: Interaction) => void) {
+  interactionListeners.add(fn)
+  return () => {
+    interactionListeners.delete(fn)
+  }
+}
+export function reportInteraction(k: Interaction) {
+  interactionListeners.forEach((fn) => fn(k))
 }
