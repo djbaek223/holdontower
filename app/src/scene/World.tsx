@@ -9,6 +9,7 @@ import { Player } from './Player'
 import { Clouds } from './Clouds'
 import { CameraGestures } from './CameraGestures'
 import { MoveFeedback } from './MoveFeedback'
+import { TownPeers } from './TownPeers'
 
 /** 0.5초마다 평균 FPS를 store에 기록 (게이트: 모바일 30fps 이상 확인용) */
 function FpsProbe() {
@@ -110,6 +111,7 @@ export function World({ nickname }: { nickname: string }) {
       <Town />
       <Player nickname={nickname} />
       <MoveFeedback target={townTarget} pos={player.position} />
+      <TownPeers nickname={nickname} />
       <CameraGestures />
       <FpsProbe />
       <FitCamera />

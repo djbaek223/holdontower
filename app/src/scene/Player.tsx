@@ -244,6 +244,7 @@ export function Player({ nickname }: { nickname: string }) {
       d = Math.atan2(Math.sin(d), Math.cos(d))
       g.rotation.y += d * Math.min(1, dt * 12)
     }
+    player.yaw = g.rotation.y
 
     // 걷기: 팔다리 각도 회전
     walkT.current += dt * (moving ? 10 : 0)
