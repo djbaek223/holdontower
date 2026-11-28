@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import {
   CircleGeometry,
@@ -10,13 +10,12 @@ import {
   PlaneGeometry,
   RingGeometry,
 } from 'three'
-import { player } from '../store'
 
 /**
  * 탭 이동 표시.
  *  - 도착 지점 표식(파란 고리 + 작은 마름모) · 도착 효과 · 못 가는 곳 거절 표시
- *  - 새 표식은 player.target 이 바뀌는 것을 보고 만든다. 그래서 땅 탭, 빌딩 입구 이동 모두 같은 표시가 뜨고,
- *    Player·Island 는 이 파일을 거의 몰라도 된다.
+ *  - 새 표식은 목적지(target)가 바뀌는 것을 보고 만든다. 그래서 땅 탭, 빌딩 입구·엘리베이터로 이동 모두 같은 표시가 뜬다.
+ *    마을·빌딩 로비·층 라운지가 같이 쓰며, 각 화면은 목적지를 돌려주는 함수와 캐릭터 위치만 넘긴다.
  *  - 지오메트리·재질은 하나씩 만들어 계속 쓴다 (탭할 때마다 새로 만들지 않는다). 프레임마다 객체도 만들지 않는다.
  */
 
@@ -65,8 +64,9 @@ M.badEdge.depthTest = false
 
 const noRaycast = () => null
 const viewDir = new Vector3()
-/** 땅 위 높이: 돌길 윗면(0.17)보다 위 */
-const Y = 0.22
+/** 땅 위 높이: 마을은 돌길 윗면(0.17)보다 위, 실내 바닥은 평평해서 낮게 */
+export const TOWN_Y = 0.22
+export const ROOM_Y = 0.07
 /** 화면에서 보이는 크기를 줌에 상관없이 비슷하게 (표식 반지름 px → 월드 단위, 상·하한) */
 const MARK_PX = 18
 const MARK_MIN = 0.7
@@ -91,7 +91,24 @@ export function showInvalidDestination(x: number, z: number) {
 
 type Phase = 'off' | 'appear' | 'idle' | 'arrive' | 'cancel'
 
-export function MoveFeedback() {
+export function MoveFeedback({
+  target,
+  pos,
+  y = TOWN_Y,
+}: {
+  /** 지금 목적지 (없으면 null). 같은 목적지에서는 같은 객체를 돌려줘야 한다 */
+  target: () => Vector3 | null
+  /** 내 캐릭터 위치 (매 프레임 바뀌는 같은 객체) */
+  pos: Vector3
+  y?: number
+}) {
+  // 다른 화면에서 남은 거절 표시가 새 화면에 나타나지 않게
+  useEffect(() => {
+    bad.on = false
+    return () => {
+      bad.on = false
+    }
+  }, [])
   const mark = useRef<Group>(null)
   const wave = useRef<Group>(null)
   const badGroup = useRef<Group>(null)
@@ -110,7 +127,7 @@ export function MoveFeedback() {
     // 애니메이션 시계: 한 프레임에 최대 50ms 만 흐른다. 잠깐 버벅여도 효과가 통째로 건너뛰어지지 않는다
     clk.t += Math.min(delta * 1000, 50)
     const now = clk.t
-    const tgt = player.target
+    const tgt = target()
 
     // ---- player.target 이 바뀌었는지 보고 상태를 정한다
     if (tgt !== fx.ref) {
@@ -123,7 +140,7 @@ export function MoveFeedback() {
         fx.t0 = now
       } else {
         // 목적지가 없어졌다: 거의 도착했으면 도착 효과, 아니면(막힘·키보드 등) 그냥 사라짐
-        const near = Math.hypot(player.position.x - fx.x, player.position.z - fx.z) < 0.4
+        const near = Math.hypot(pos.x - fx.x, pos.z - fx.z) < 0.4
         fx.ref = null
         fx.phase = near ? 'arrive' : 'cancel'
         fx.t0 = now
@@ -158,8 +175,8 @@ export function MoveFeedback() {
         } else if (fx.phase === 'cancel') {
           a = 1 - age / CANCEL_MS
         }
-        m.position.set(fx.x, Y, fx.z)
-        w.position.set(fx.x, Y, fx.z)
+        m.position.set(fx.x, y, fx.z)
+        w.position.set(fx.x, y, fx.z)
         m.scale.setScalar(R * s)
         M.ring.opacity = a
         M.edge.opacity = 0.92 * a
@@ -183,7 +200,7 @@ export function MoveFeedback() {
       if (bad.on && u >= 1) bad.on = false
       b.visible = bad.on
       if (bad.on) {
-        b.position.set(bad.x, Y, bad.z)
+        b.position.set(bad.x, y, bad.z)
         b.scale.setScalar(R * (0.75 + 0.25 * easeOut(u / 0.25)))
         // 아이소메트릭 시점에서도 X 로 보이게, 막대가 화면 대각선이 되도록 카메라 방향에 맞춰 돌린다
         state.camera.getWorldDirection(viewDir)

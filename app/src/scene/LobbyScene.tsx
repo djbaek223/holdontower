@@ -6,6 +6,7 @@ import { Character, useMyLook, type Look } from './Player'
 import { voxelPlant } from './ElevatorScene'
 import { player } from '../store'
 import { makeNav, type Rect } from './nav'
+import { MoveFeedback, ROOM_Y, showInvalidDestination } from './MoveFeedback'
 
 /**
  * 빌딩 1층 로비 (아이소메트릭 단면 디오라마).
@@ -534,6 +535,9 @@ function nearOf(p: Vector3): LobbyNear {
   return null
 }
 
+/** 목적지: 경유점이 남았으면 마지막 점, 아니면 지금 향하는 점 (같은 목적지에서는 같은 객체) */
+const lobbyTarget = () => (me.path.length ? me.path[me.path.length - 1] : me.target)
+
 function goTo(to: Vector3, then: LobbyAction | null) {
   resolve(to)
   me.path = nav.findPath(me.pos, to)
@@ -679,7 +683,6 @@ function Me({ nickname, onNear, onAction }: { nickname: string; onNear: (n: Lobb
   const limbs = useRef<Object3D[]>([]) as Limbs
   const walkT = useRef(0)
   const lastNear = useRef<LobbyNear | undefined>(undefined)
-  const marker = useRef<Group>(null)
   const camera = useThree((s) => s.camera)
 
   useFrame((_, raw) => {
@@ -725,11 +728,6 @@ function Me({ nickname, onNear, onAction }: { nickname: string; onNear: (n: Lobb
     node.position.y = moving ? Math.abs(Math.sin(walkT.current)) * 0.06 : 0
     swingLimbs(limbs.current, moving ? Math.sin(walkT.current) * 0.7 : 0, Math.min(1, dt * 14))
 
-    if (marker.current) {
-      marker.current.visible = !!me.target
-      if (me.target) marker.current.position.copy(me.path.length ? me.path[me.path.length - 1] : me.target)
-    }
-
     const near = nearOf(pos)
     if (near !== lastNear.current) {
       lastNear.current = near
@@ -747,12 +745,6 @@ function Me({ nickname, onNear, onAction }: { nickname: string; onNear: (n: Lobb
     <>
       <group ref={g} scale={PEOPLE_SCALE}>
         <Character nickname={nickname} limbs={limbs} look={look} />
-      </group>
-      <group ref={marker} visible={false}>
-        <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.28, 0.42, 4]} />
-          <meshBasicMaterial color="#e0902a" />
-        </mesh>
       </group>
     </>
   )
@@ -844,6 +836,11 @@ export function LobbyScene({
   const walkTo = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
     const to = new Vector3(e.point.x, 0, e.point.z)
+    if (nav.blocked(to.x, to.z)) {
+      // 가구 위: 이동하지 않고 거절 표시만
+      showInvalidDestination(to.x, to.z)
+      return
+    }
     resolve(to)
     goTo(to, nearOf(to) === 'exit' ? 'exit' : null)
   }
@@ -908,6 +905,7 @@ export function LobbyScene({
       <Person look={{ shirt: '#e8854a', hair: '#d9a441', cap: null }} p={[-1.95, 0.1, 1.1]} yaw={Math.PI / 2} sit />
       <Walker />
       <Me nickname={nickname} onNear={onNear} onAction={onAction} />
+      <MoveFeedback target={lobbyTarget} pos={me.pos} y={ROOM_Y} />
       <LobbyCamera />
     </Canvas>
   )

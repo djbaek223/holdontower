@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import type { OrthographicCamera, TOUCH } from 'three'
-import { cameraRig, useApp } from '../store'
+import { cameraRig, player, useApp } from '../store'
 import { Town } from './Town'
 import { skyTexture } from './patterns'
 import { Player } from './Player'
@@ -32,6 +32,8 @@ const ISLAND_SPAN = 150 // 화면에 담을 섬 폭 (대각선 기준)
 
 /** OrbitControls 의 터치 조작 끄기 (TOUCH 값이 아니면 아무것도 하지 않는다) */
 const NO_TOUCH = { ONE: -1 as TOUCH, TWO: -1 as TOUCH }
+
+const townTarget = () => player.target
 
 /** 모바일·저사양은 그림자 해상도를 낮춘다 */
 const LOW_POWER = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768)
@@ -107,7 +109,7 @@ export function World({ nickname }: { nickname: string }) {
       />
       <Town />
       <Player nickname={nickname} />
-      <MoveFeedback />
+      <MoveFeedback target={townTarget} pos={player.position} />
       <CameraGestures />
       <FpsProbe />
       <FitCamera />
