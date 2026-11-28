@@ -192,7 +192,6 @@ export function Player({ nickname }: { nickname: string }) {
   const root = useRef<Group>(null)
   const limbs = useRef<Object3D[]>([])
   const walkT = useRef(0)
-  const marker = useRef<Group>(null)
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null
   const camera = useThree((s) => s.camera)
   const entrances = useMemo(() => BUILDINGS.map((b) => ({ id: b.id, p: entrancePoint(b) })), [])
@@ -259,15 +258,6 @@ export function Player({ nickname }: { nickname: string }) {
     }
     g.position.y = moving ? Math.abs(Math.sin(walkT.current)) * 0.08 : 0
 
-    // 목표 마커
-    if (marker.current) {
-      marker.current.visible = !!player.target
-      if (player.target) {
-        marker.current.position.copy(player.target)
-        marker.current.rotation.y += dt * 3
-      }
-    }
-
     // 카메라: 섬 전체가 보이는 배율에서는 섬 중심을, 확대할수록 캐릭터를 따라간다
     // (손가락으로 화면을 옮겼거나 캐릭터 보기로 돌아가는 중이면 따라가지 않는다)
     if (controls && !cameraRig.free && !cameraRig.focusing) {
@@ -296,12 +286,6 @@ export function Player({ nickname }: { nickname: string }) {
     <>
       <group ref={root} position={player.position.toArray()}>
         <Character nickname={nickname} limbs={limbs} look={look} />
-      </group>
-      <group ref={marker} visible={false}>
-        <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.3, 0.45, 4]} />
-          <meshBasicMaterial color="#fbbf24" />
-        </mesh>
       </group>
     </>
   )
