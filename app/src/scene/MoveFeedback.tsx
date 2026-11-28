@@ -3,38 +3,39 @@ import { useFrame } from '@react-three/fiber'
 import {
   CircleGeometry,
   Color,
-  InstancedMesh,
   Group,
   MeshBasicMaterial,
-  Object3D,
   Vector3,
   OrthographicCamera,
   PlaneGeometry,
   RingGeometry,
 } from 'three'
 import { player } from '../store'
-import { OBSTACLES, inRect } from './townPlan'
 
 /**
  * 탭 이동 표시.
- *  - 도착 지점 표식(얇은 고리 + 작은 마름모) · 걷는 동안 이어지는 점선 · 도착 효과 · 못 가는 곳 거절 표시
+ *  - 도착 지점 표식(파란 고리 + 작은 마름모) · 도착 효과 · 못 가는 곳 거절 표시
  *  - 새 표식은 player.target 이 바뀌는 것을 보고 만든다. 그래서 땅 탭, 빌딩 입구 이동 모두 같은 표시가 뜨고,
  *    Player·Island 는 이 파일을 거의 몰라도 된다.
  *  - 지오메트리·재질은 하나씩 만들어 계속 쓴다 (탭할 때마다 새로 만들지 않는다). 프레임마다 객체도 만들지 않는다.
- *  - 마을에는 길찾기가 없어(직선으로 걷다 건물에서 밀려남) 점선도 직선이다. 건물 위에 걸친 점만 숨긴다.
  */
 
-const CYAN = new Color('#22d3ee')
-const WHITE = new Color('#ecfeff')
-const ORANGE = '#f97316'
+// 색: 앱 UI 의 파란 기본 버튼색(--primary)과 노란 강조색을 쓴다. 풀(연두)·돌길(베이지) 어디서나 보이도록
+// 표식 둘레에 흰 테두리를 한 겹 두른다.
+const BLUE = new Color('#2563eb')
+const AMBER = new Color('#fbbf24') // 도착하는 순간 밝아지는 색 (HUD 의 노란 강조색)
+const SOFT = new Color('#60a5fa')
+const RED = '#ef4444'
 
 const FLAT = -Math.PI / 2
 const geo = {
-  ring: new RingGeometry(0.84, 1, 40).rotateX(FLAT),
-  disc: new CircleGeometry(0.84, 40).rotateX(FLAT),
-  diamond: new CircleGeometry(0.2, 4).rotateX(FLAT),
-  dot: new CircleGeometry(1, 10).rotateX(FLAT),
-  bar: new PlaneGeometry(1.1, 0.2).rotateX(FLAT),
+  ring: new RingGeometry(0.78, 1, 40).rotateX(FLAT),
+  ringEdge: new RingGeometry(0.69, 1.09, 40).rotateX(FLAT), // 파란 고리 안팎의 흰 테두리
+  disc: new CircleGeometry(0.78, 40).rotateX(FLAT),
+  diamond: new CircleGeometry(0.22, 4).rotateX(FLAT),
+  diamondEdge: new CircleGeometry(0.34, 4).rotateX(FLAT),
+  bar: new PlaneGeometry(1.1, 0.22).rotateX(FLAT),
+  barEdge: new PlaneGeometry(1.22, 0.38).rotateX(FLAT),
 }
 
 const mat = (color: Color | string, opacity = 1) =>
@@ -50,15 +51,17 @@ const mat = (color: Color | string, opacity = 1) =>
     toneMapped: false,
   })
 const M = {
-  ring: mat(CYAN.clone()),
-  disc: mat(CYAN.clone()),
-  diamond: mat(CYAN.clone()),
-  wave: mat(CYAN.clone()),
-  path: mat('#38bdf8', 0.75),
-  bad: mat(ORANGE),
+  ring: mat(BLUE.clone()),
+  edge: mat('#ffffff'),
+  disc: mat(SOFT.clone()),
+  diamond: mat(BLUE.clone()),
+  wave: mat(AMBER.clone()),
+  bad: mat(RED),
+  badEdge: mat('#ffffff'),
 }
 // 못 가는 곳은 건물 발자국 안쪽(건물 아래 바닥)이라 깊이 검사를 하면 건물에 가려진다. 짧게 보이는 거절 표시라 위에 그린다
 M.bad.depthTest = false
+M.badEdge.depthTest = false
 
 const noRaycast = () => null
 const viewDir = new Vector3()
@@ -74,7 +77,6 @@ const ARRIVE_MS = 420
 const CANCEL_MS = 160
 const BAD_MS = 520
 
-const PATH_N = 48
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const easeOut = (t: number) => 1 - Math.pow(1 - clamp(t, 0, 1), 3)
 
@@ -93,8 +95,6 @@ export function MoveFeedback() {
   const mark = useRef<Group>(null)
   const wave = useRef<Group>(null)
   const badGroup = useRef<Group>(null)
-  const dots = useRef<InstancedMesh>(null)
-  const dummy = useRef(new Object3D()).current
   const clk = useRef({ t: 0 }).current
   const fx = useRef({
     ref: null as unknown as object | null, // 지금 추적 중인 player.target
@@ -154,56 +154,22 @@ export function MoveFeedback() {
           s = 1 - 0.12 * easeOut(u)
           // 퍼지는 작은 고리
           w.scale.setScalar(R * (1 + 0.7 * easeOut(u)))
-          M.wave.opacity = 0.7 * (1 - u)
+          M.wave.opacity = 0.85 * (1 - u)
         } else if (fx.phase === 'cancel') {
           a = 1 - age / CANCEL_MS
         }
         m.position.set(fx.x, Y, fx.z)
         w.position.set(fx.x, Y, fx.z)
         m.scale.setScalar(R * s)
-        M.ring.opacity = 0.95 * a
-        M.disc.opacity = 0.18 * a
+        M.ring.opacity = a
+        M.edge.opacity = 0.92 * a
+        M.disc.opacity = 0.3 * a
         M.diamond.opacity = a
-        M.ring.color.copy(CYAN).lerp(WHITE, flash)
-        M.diamond.color.copy(CYAN).lerp(WHITE, flash)
-        M.disc.color.copy(CYAN).lerp(WHITE, flash * 0.6)
+        // 도착하는 순간 파랑이 노랑으로 밝아졌다 돌아온다
+        M.ring.color.copy(BLUE).lerp(AMBER, flash)
+        M.diamond.color.copy(BLUE).lerp(AMBER, flash)
+        M.disc.color.copy(SOFT).lerp(AMBER, flash * 0.7)
       }
-    }
-
-    // ---- 걷는 동안 점선 (캐릭터 ~ 목적지 직선)
-    const d = dots.current
-    if (d) {
-      let shown = 0
-      if (fx.ref && (fx.phase === 'appear' || fx.phase === 'idle')) {
-        const dx = player.position.x - fx.x
-        const dz = player.position.z - fx.z
-        const len = Math.hypot(dx, dz)
-        if (len > 1.6) {
-          const ux = dx / len
-          const uz = dz / len
-          const dotR = clamp(3 / zoom, 0.07, 0.45)
-          // 점 간격은 화면에서 비슷하게, 길이 너무 길면 PATH_N 개로 늘려 잡는다
-          const sp = Math.max(clamp(11 / zoom, 0.6, 2.4), len / PATH_N)
-          const start = R * 1.3
-          const fadeEnd = 1.0 // 캐릭터 발밑 근처 점은 지운다
-          for (let k = 0; k < PATH_N; k++) {
-            const dist = start + k * sp
-            if (dist >= len - fadeEnd) break
-            const x = fx.x + ux * dist
-            const z = fx.z + uz * dist
-            // 캐릭터에 가까워질수록 점이 작아지며 사라지고, 건물 위에 걸친 점은 숨긴다
-            let f = clamp((len - fadeEnd - dist) / 1.5, 0, 1)
-            if (f > 0 && OBSTACLES.some((o) => inRect(x, z, o, 0.3))) f = 0
-            dummy.position.set(x, Y, z)
-            dummy.scale.setScalar(Math.max(1e-4, dotR * f))
-            dummy.updateMatrix()
-            d.setMatrixAt(shown++, dummy.matrix)
-          }
-        }
-      }
-      d.count = shown
-      d.instanceMatrix.needsUpdate = true
-      d.visible = shown > 0
     }
 
     // ---- 못 가는 곳 표시
@@ -222,36 +188,35 @@ export function MoveFeedback() {
         // 아이소메트릭 시점에서도 X 로 보이게, 막대가 화면 대각선이 되도록 카메라 방향에 맞춰 돌린다
         state.camera.getWorldDirection(viewDir)
         b.rotation.y = Math.atan2(-viewDir.z, viewDir.x)
-        M.bad.opacity = 0.95 * (u < 0.55 ? 1 : 1 - (u - 0.55) / 0.45)
+        const fade = u < 0.55 ? 1 : 1 - (u - 0.55) / 0.45
+        M.bad.opacity = fade
+        M.badEdge.opacity = 0.92 * fade
       }
     }
   })
 
   return (
     <>
-      {/* 도착 표식: 얇은 고리 + 옅은 원판 + 작은 마름모 */}
+      {/* 도착 표식: 파란 고리 + 옅은 원판 + 작은 마름모, 모두 흰 테두리 */}
       <group ref={mark} visible={false}>
         <mesh geometry={geo.disc} material={M.disc} renderOrder={10} raycast={noRaycast} />
-        <mesh geometry={geo.ring} material={M.ring} renderOrder={11} raycast={noRaycast} />
-        <mesh geometry={geo.diamond} material={M.diamond} renderOrder={12} raycast={noRaycast} />
+        <mesh geometry={geo.ringEdge} material={M.edge} renderOrder={11} raycast={noRaycast} />
+        <mesh geometry={geo.ring} material={M.ring} renderOrder={12} raycast={noRaycast} />
+        <mesh geometry={geo.diamondEdge} material={M.edge} renderOrder={13} raycast={noRaycast} />
+        <mesh geometry={geo.diamond} material={M.diamond} renderOrder={14} raycast={noRaycast} />
       </group>
-      {/* 도착하면 살짝 퍼지는 고리 */}
+      {/* 도착하면 살짝 퍼지는 노란 고리 */}
       <group ref={wave} visible={false}>
         <mesh geometry={geo.ring} material={M.wave} renderOrder={9} raycast={noRaycast} />
       </group>
-      <instancedMesh
-        ref={dots}
-        args={[geo.dot, M.path, PATH_N]}
-        frustumCulled={false}
-        renderOrder={8}
-        visible={false}
-        raycast={noRaycast}
-      />
-      {/* 못 가는 곳: 주황 고리 + X */}
+      {/* 못 가는 곳: 빨간 고리 + X (흰 테두리) */}
       <group ref={badGroup} visible={false}>
-        <mesh geometry={geo.ring} material={M.bad} renderOrder={13} raycast={noRaycast} />
-        <mesh geometry={geo.bar} material={M.bad} scale={0.7} rotation={[0, Math.PI / 4, 0]} renderOrder={13} raycast={noRaycast} />
-        <mesh geometry={geo.bar} material={M.bad} scale={0.7} rotation={[0, -Math.PI / 4, 0]} renderOrder={13} raycast={noRaycast} />
+        <mesh geometry={geo.ringEdge} material={M.badEdge} renderOrder={13} raycast={noRaycast} />
+        <mesh geometry={geo.barEdge} material={M.badEdge} scale={0.7} rotation={[0, Math.PI / 4, 0]} renderOrder={13} raycast={noRaycast} />
+        <mesh geometry={geo.barEdge} material={M.badEdge} scale={0.7} rotation={[0, -Math.PI / 4, 0]} renderOrder={13} raycast={noRaycast} />
+        <mesh geometry={geo.ring} material={M.bad} renderOrder={14} raycast={noRaycast} />
+        <mesh geometry={geo.bar} material={M.bad} scale={0.7} rotation={[0, Math.PI / 4, 0]} renderOrder={14} raycast={noRaycast} />
+        <mesh geometry={geo.bar} material={M.bad} scale={0.7} rotation={[0, -Math.PI / 4, 0]} renderOrder={14} raycast={noRaycast} />
       </group>
     </>
   )
