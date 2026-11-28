@@ -13,7 +13,7 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { ThreeEvent } from '@react-three/fiber'
 import { player, useApp } from '../store'
-import { clickBlocked } from './touchGesture'
+import { clickBlocked, reportInteraction } from './touchGesture'
 import { Prop, hash, type Part } from './lowpoly'
 import { ISLAND, OBSTACLES, PATHS, PLOTS, inRect, isPath, onIsland, resolveCollisions, type Plot } from './townPlan'
 
@@ -252,6 +252,7 @@ export function Island() {
     if (clickBlocked(e.delta)) return // 드래그·두 손가락 조작은 이동 아님
     e.stopPropagation()
     useApp.getState().select(null)
+    reportInteraction('tap')
     const p = e.point.clone()
     p.y = 0
     resolveCollisions(p)

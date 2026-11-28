@@ -3,7 +3,7 @@ import { Color, InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { BuildingConfig } from '../config/buildings'
 import { player, useApp } from '../store'
-import { clickBlocked } from './touchGesture'
+import { clickBlocked, reportInteraction } from './touchGesture'
 import { BUILDING_SIZE, FLOOR_H, LOBBY_H, ROOF_H, buildingHeight, entrancePoint, stackedFloorCount } from './layout'
 import { interiorTexture, repeated } from './patterns'
 import { textTexture } from './textTexture'
@@ -149,6 +149,7 @@ export function Building({ b }: { b: BuildingConfig }) {
     if (clickBlocked(e.delta)) return // 카메라 조작은 무시
     e.stopPropagation()
     useApp.getState().select({ kind: 'building', id: b.id })
+    reportInteraction('tap')
     player.target = entrance.clone()
   }
 
