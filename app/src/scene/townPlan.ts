@@ -141,6 +141,11 @@ export function onIsland(x: number, z: number, margin = 5) {
   return Math.abs(x) <= hx && Math.abs(z) <= hz && Math.hypot(dx, dz) <= r
 }
 
+/** 캐릭터가 서 있을 수 있는 곳인가 (섬 안이고, 건물·시설에서 캐릭터 반지름만큼 떨어져 있음). 탭 이동 가능 여부 판정용 */
+export function isWalkable(x: number, z: number) {
+  return onIsland(x, z) && !OBSTACLES.some((o) => inRect(x, z, o, 0.58))
+}
+
 /** 캐릭터를 건물 밖·섬 안으로 밀어낸다 */
 export function resolveCollisions(p: Vector3, radius = 0.6) {
   for (const o of OBSTACLES) {

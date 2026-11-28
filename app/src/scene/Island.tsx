@@ -15,7 +15,8 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { player, useApp } from '../store'
 import { clickBlocked, reportInteraction } from './touchGesture'
 import { Prop, hash, type Part } from './lowpoly'
-import { ISLAND, OBSTACLES, PATHS, PLOTS, inRect, isPath, onIsland, resolveCollisions, type Plot } from './townPlan'
+import { ISLAND, OBSTACLES, PATHS, PLOTS, inRect, isPath, isWalkable, onIsland, resolveCollisions, type Plot } from './townPlan'
+import { showInvalidDestination } from './MoveFeedback'
 
 // ---------- 섬 윤곽 ----------
 
@@ -255,6 +256,11 @@ export function Island() {
     reportInteraction('tap')
     const p = e.point.clone()
     p.y = 0
+    if (!isWalkable(p.x, p.z)) {
+      // 건물·시설 위나 섬 가장자리: 이동하지 않고 주황 표시만
+      showInvalidDestination(p.x, p.z)
+      return
+    }
     resolveCollisions(p)
     player.target = p
   }

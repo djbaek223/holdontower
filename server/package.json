@@ -2,12 +2,12 @@
   "name": "holdontower-realtime",
   "private": true,
   "type": "module",
-  "description": "주식 빌딩 시티 층 라운지 실시간 서버 (Colyseus)",
+  "description": "주식 빌딩 시티 실시간 서버 (Colyseus): 층 라운지, 마을",
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../app/.env.local src/index.ts",
     "dev:local": "LOCAL_AUTH=1 tsx watch --env-file-if-exists=../app/.env.local src/index.ts",
     "start": "tsx src/index.ts",
-    "test": "tsx test/lounge.integration.ts",
+    "test": "tsx test/lounge.integration.ts && tsx test/town.integration.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

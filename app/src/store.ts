@@ -15,6 +15,8 @@ export const player = {
   /** 키보드 입력 방향 (x, z) */
   keys: { x: 0, z: 0 },
   moving: false,
+  /** 바라보는 방향 (마을 실시간 방에 보낸다) */
+  yaw: 0,
 }
 
 /** 아이소메트릭 카메라 기준값 (World가 화면 크기에 맞춰 정한다) */

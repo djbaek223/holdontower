@@ -13,6 +13,15 @@ export const Player = schema(
 )
 export type Player = InstanceType<typeof Player>
 
+/** 마을: 위치와 별명만 (채팅·이모트·층 정보 없음) */
+export const TownState = schema(
+  {
+    players: t.map(Player),
+  },
+  'TownState',
+)
+export type TownState = InstanceType<typeof TownState>
+
 export const LoungeState = schema(
   {
     players: t.map(Player),

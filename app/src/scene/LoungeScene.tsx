@@ -8,6 +8,7 @@ import { pixelTexture, voxelPlant } from './ElevatorScene'
 import { PEOPLE_SCALE, Person, floorTexture, glassMaterial, lift, swingLimbs } from './LobbyScene'
 import { repeated } from './patterns'
 import { makeNav, type Rect } from './nav'
+import { MoveFeedback, ROOM_Y, showInvalidDestination } from './MoveFeedback'
 import { player } from '../store'
 import type { LoungeSession } from '../lib/lounge'
 
@@ -369,6 +370,9 @@ function nearOf(p: Vector3): LoungeNear {
   return null
 }
 
+/** 목적지: 경유점이 남았으면 마지막 점, 아니면 지금 향하는 점 (같은 목적지에서는 같은 객체) */
+const loungeTarget = () => (me.path.length ? me.path[me.path.length - 1] : me.target)
+
 export function walkTo(x: number, z: number) {
   const to = new Vector3(x, 0, z)
   nav.resolve(to)
@@ -570,7 +574,6 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
   const limbs = useRef<Object3D[]>([])
   const walkT = useRef(0)
   const lastNear = useRef<LoungeNear | undefined>(undefined)
-  const marker = useRef<Group>(null)
   const camera = useThree((s) => s.camera)
 
   useFrame((_, raw) => {
@@ -615,10 +618,6 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
     node.rotation.y = me.yaw
     walkT.current += moving ? dt * 10 : 0
     swingLimbs(limbs.current, moving ? Math.sin(walkT.current) * 0.7 : 0, Math.min(1, dt * 14))
-    if (marker.current) {
-      marker.current.visible = !!me.target
-      if (me.target) marker.current.position.copy(me.path.length ? me.path[me.path.length - 1] : me.target)
-    }
     session.updateMe(pos.x, pos.z, me.yaw)
     const near = nearOf(pos)
     if (near !== lastNear.current) {
@@ -634,12 +633,6 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
           <Character nickname={nickname} limbs={limbs} look={look} />
         </group>
         <Bubble session={session} id={myId} />
-      </group>
-      <group ref={marker} visible={false}>
-        <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.28, 0.42, 4]} />
-          <meshBasicMaterial color="#e0902a" />
-        </mesh>
       </group>
     </>
   )
@@ -740,6 +733,11 @@ export function LoungeScene({
   const floorTex = useMemo(() => repeated(floorTexture(), (ROOM.x1 - ROOM.x0 + 0.6) / 8, (ROOM.z1 - ROOM.z0) / 8), [])
   const onFloor = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
+    if (nav.blocked(e.point.x, e.point.z)) {
+      // 가구 위: 이동하지 않고 거절 표시만
+      showInvalidDestination(e.point.x, e.point.z)
+      return
+    }
     walkTo(e.point.x, e.point.z)
   }
   const board = (e: ThreeEvent<MouseEvent>) => {
@@ -815,6 +813,7 @@ export function LoungeScene({
       ))}
       <Peers session={session} />
       <Me nickname={nickname} myId={myId} session={session} onNear={onNear} />
+      <MoveFeedback target={loungeTarget} pos={me.pos} y={ROOM_Y} />
       <LoungeCamera />
     </Canvas>
   )

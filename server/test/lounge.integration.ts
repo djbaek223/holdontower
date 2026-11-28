@@ -14,7 +14,7 @@ const ok = (cond: unknown, label: string) => {
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-const srv = spawn('npx', ['tsx', 'src/index.ts'], { env: { ...process.env, PORT: String(PORT), LOCAL_AUTH: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
+const srv = spawn('npx', ['tsx', 'src/index.ts'], { env: { ...process.env, PORT: String(PORT), LOCAL_AUTH: '1' }, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
 await new Promise<void>((resolve, reject) => {
   const t = setTimeout(() => reject(new Error('server did not start')), 20000)
   srv.stdout.on('data', (d) => String(d).includes('라운지 서버') && (clearTimeout(t), resolve()))
@@ -116,7 +116,7 @@ try {
   console.error(e)
   failed++
 } finally {
-  srv.kill()
+  process.kill(-srv.pid!) // npx 아래 서버(tsx)까지 함께 끈다
 }
 console.log(failed ? `\n${failed}개 실패` : '\n모두 통과')
 process.exit(failed ? 1 : 0)
