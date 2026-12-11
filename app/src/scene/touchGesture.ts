@@ -202,11 +202,14 @@ export const townGesture = new TouchGesture()
 /** 마지막으로 누른 입력 종류 (마우스 클릭은 기존 delta 기준을 그대로 쓴다) */
 export const lastPointer = { type: 'mouse' as string }
 
-/** r3f onClick 에서: 이 클릭을 이동·선택으로 처리하면 안 되는지 */
-export function clickBlocked(delta: number) {
-  if (lastPointer.type === 'touch') return townGesture.tapBlocked(performance.now())
+/** r3f onClick 에서: 이 클릭을 이동·선택으로 처리하면 안 되는지 (gesture: 어느 화면의 터치 제스처로 판정할지) */
+export function clickBlocked(delta: number, gesture: TouchGesture = townGesture) {
+  if (lastPointer.type === 'touch') return gesture.tapBlocked(performance.now())
   return delta > 6 // 마우스 드래그(카메라 회전)는 이동 아님
 }
+
+/** 빌딩 로비·층 라운지의 터치 제스처 (한 번에 한 화면만 열리므로 하나를 같이 쓴다, RoomCamera 가 채운다) */
+export const roomGesture = new TouchGesture()
 
 /** 마을에서 한 조작 종류 (안내 문구를 언제 줄일지 정하는 데 쓴다) */
 export type Interaction = 'tap' | 'pan' | 'zoom' | 'rotate'

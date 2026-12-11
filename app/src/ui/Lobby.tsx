@@ -50,7 +50,7 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
       </header>
       <p className="hint lobby-hint">
         <span className="fine">바닥을 클릭해 이동 · 휠 줌 · WASD/화살표 · 엘리베이터 앞에서 E</span>
-        <span className="coarse">바닥을 눌러 이동 · 핀치 줌 · 엘리베이터 앞에서 타기</span>
+        <span className="coarse">탭: 이동 · 드래그: 화면 이동 · 핀치: 확대/축소</span>
       </p>
       <div className="lobby-actions">
         {near === 'elevator' ? (
