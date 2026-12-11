@@ -1,6 +1,7 @@
 import type { Vector3 } from 'three'
 import { BUILDINGS } from '../config/buildings'
 import { BUILDING_SIZE } from './layout'
+import { officeFrontObstacles } from './buildingDesign'
 import { hash, type Placement, type V3 } from './lowpoly'
 
 /**
@@ -120,6 +121,7 @@ const around = (x: number, z: number, hw: number, hd: number): Rect => rect(x - 
 
 export const OBSTACLES: Rect[] = [
   ...BUILDINGS.map((b) => around(b.position[0], b.position[1], BUILDING_SIZE.w / 2, BUILDING_SIZE.d / 2)),
+  ...BUILDINGS.flatMap(officeFrontObstacles), // 낮은 사무동 정문 앞 화단·표지석·가로등
   around(TOWN_HALL.p[0], TOWN_HALL.p[2], TOWN_HALL.w / 2, TOWN_HALL.d / 2),
   around(WINDMILL.p[0], WINDMILL.p[2], 4, 4),
   around(FOUNTAIN.p[0], FOUNTAIN.p[2], 4.6, 4.6),

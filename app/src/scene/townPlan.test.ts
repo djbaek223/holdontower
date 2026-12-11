@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BUILDINGS } from '../config/buildings'
 import { entrancePoint } from './layout'
 import { CAFE, FOUNTAIN, HOUSES, ISLAND, OBSTACLES, TOWN_HALL, isWalkable } from './townPlan'
+import { OFFICE_FRONT_BLOCKS, isOffice } from './buildingDesign'
 
 describe('isWalkable (탭 이동 가능 여부)', () => {
   it('길·광장 빈 곳은 갈 수 있다', () => {
@@ -34,5 +35,14 @@ describe('isWalkable (탭 이동 가능 여부)', () => {
   it('섬 가장자리 밖은 갈 수 없다', () => {
     expect(isWalkable(ISLAND.halfX - 1, 0)).toBe(false)
     expect(isWalkable(0, ISLAND.halfZ + 3)).toBe(false)
+  })
+
+  it('낮은 사무동(삼성전자) 정문 앞 화단·표지석은 막히고, 입구 앞은 열려 있다', () => {
+    const b = BUILDINGS.find(isOffice)!
+    const [cx, cz] = b.position
+    for (const [x0, x1, z0, z1] of OFFICE_FRONT_BLOCKS) expect(isWalkable(cx + (x0 + x1) / 2, cz + (z0 + z1) / 2)).toBe(false)
+    const e = entrancePoint(b)
+    expect(isWalkable(e.x, e.z)).toBe(true)
+    expect(isWalkable(e.x, e.z + 2)).toBe(true) // 입구에서 앞마당으로 나가는 길
   })
 })

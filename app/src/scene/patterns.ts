@@ -203,3 +203,54 @@ export function interiorTexture() {
     ctx.fill()
   })
 }
+
+/**
+ * 사무동 유리창 한 칸 (2×2 칸이 조금씩 다르다): 파란 유리 너머로 불 켜진 사무실(천장 조명, 책상, 화분)과
+ * 유리 반사가 보인다. 칸 수만큼 반복해서 쓴다 (repeated(officeGlassTexture(), 칸/2, 층/2)).
+ */
+export function officeGlassTexture() {
+  return make('office-glass', 256, 256, (ctx) => {
+    for (let k = 0; k < 4; k++) {
+      const ox = (k % 2) * 128
+      const oy = Math.floor(k / 2) * 128
+      // 파란 유리
+      const g = ctx.createLinearGradient(0, oy, 0, oy + 128)
+      g.addColorStop(0, '#2f74d0')
+      g.addColorStop(1, '#6fb0ee')
+      ctx.fillStyle = g
+      ctx.fillRect(ox, oy, 128, 128)
+      // 불 켜진 실내 (아래쪽 2/3)
+      ctx.fillStyle = 'rgba(255, 226, 160, 0.55)'
+      ctx.fillRect(ox + 6, oy + 34, 116, 86)
+      ctx.fillStyle = 'rgba(255, 247, 214, 0.95)' // 천장 조명
+      ctx.fillRect(ox + 14 + k * 6, oy + 38, 40, 5)
+      ctx.fillRect(ox + 70 - k * 4, oy + 38, 36, 5)
+      // 책상과 모니터
+      ctx.fillStyle = '#8a6f52'
+      ctx.fillRect(ox + 12 + k * 8, oy + 92, 44, 8)
+      ctx.fillRect(ox + 70, oy + 96, 40, 8)
+      ctx.fillStyle = '#3c4a5e'
+      ctx.fillRect(ox + 24 + k * 8, oy + 78, 14, 12)
+      ctx.fillRect(ox + 84, oy + 82, 14, 12)
+      // 화분
+      if (k % 2 === 0) {
+        ctx.fillStyle = '#5aa34a'
+        ctx.fillRect(ox + 100, oy + 70, 12, 16)
+        ctx.fillStyle = '#8d6e4f'
+        ctx.fillRect(ox + 102, oy + 86, 8, 10)
+      }
+      // 유리 반사 (사선)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+      ctx.beginPath()
+      ctx.moveTo(ox + 70 + k * 6, oy)
+      ctx.lineTo(ox + 92 + k * 6, oy)
+      ctx.lineTo(ox + 40 + k * 6, oy + 128)
+      ctx.lineTo(ox + 18 + k * 6, oy + 128)
+      ctx.fill()
+      // 칸 테두리 (안쪽 그림자)
+      ctx.strokeStyle = 'rgba(20, 45, 90, 0.35)'
+      ctx.lineWidth = 4
+      ctx.strokeRect(ox + 2, oy + 2, 124, 124)
+    }
+  })
+}
