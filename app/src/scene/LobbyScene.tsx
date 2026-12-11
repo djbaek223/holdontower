@@ -2,11 +2,16 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { CanvasTexture, Group, MeshLambertMaterial, NearestFilter, Object3D, OrthographicCamera, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
 import { Prop, hash, type Part } from './lowpoly'
-import { Character, useMyLook, type Look } from './Player'
+import { Character, useMyLook, type Look, swingLimbs } from './Player'
 import { voxelPlant } from './ElevatorScene'
 import { player } from '../store'
 import { makeNav, type Rect } from './nav'
 import { MoveFeedback, ROOM_Y, showInvalidDestination } from './MoveFeedback'
+import { PresencePeers } from './PresencePeers'
+import type { PresencePeer } from '../lib/presence'
+import type { BuildingConfig } from '../config/buildings'
+
+type BuildingId = BuildingConfig['id']
 
 /**
  * 빌딩 1층 로비 (아이소메트릭 단면 디오라마).
@@ -37,18 +42,34 @@ const me = {
   /** 목표에 닿으면 할 일 */
   then: null as LobbyAction | null,
 }
-/** 걸어 다니는 직원 위치 (엘리베이터 문 열림 판정용) */
-const walker = new Vector3(3.4, 0, 6.6)
+/** 같은 로비에 있는 다른 입주민 (엘리베이터 문 열림 판정용, PresencePeers 가 채운다) */
+const lobbyPeers: React.MutableRefObject<Map<string, PresencePeer> | null> = { current: null }
+/** 내 위치·방향 (실시간 방에 보낸다) */
+const lobbyMe = {
+  get x() {
+    return me.pos.x
+  },
+  get z() {
+    return me.pos.z
+  },
+  get yaw() {
+    return me.yaw
+  },
+}
 
 /** 정문으로 들어왔는지, 엘리베이터에서 내렸는지에 따라 시작 위치를 정한다 */
 export function spawnLobby(from: 'entrance' | 'elevator') {
+  // 같은 곳으로 들어온 다른 입주민과 겹치지 않게 시작 위치를 조금씩 흩는다
+  const jx = (Math.random() - 0.5) * 3
+  const jz = (Math.random() - 0.5) * 1.2
   if (from === 'elevator') {
-    me.pos.set(ELEVATORS[0], 0, -7.7)
+    me.pos.set(ELEVATORS[0] + jx * 0.4, 0, -7.7)
     me.yaw = 0
   } else {
-    me.pos.set(-4.9, 0, 6.6)
+    me.pos.set(-4.9 + jx, 0, 6.6 + jz)
     me.yaw = Math.PI
   }
+  resolve(me.pos)
   me.target = null
   me.path = []
   me.then = null
@@ -549,13 +570,7 @@ function goTo(to: Vector3, then: LobbyAction | null) {
 
 type Limbs = React.MutableRefObject<Object3D[]>
 
-export function swingLimbs(L: Object3D[], swing: number, k: number) {
-  if (L.length !== 4) return
-  L[0].rotation.x += (swing - L[0].rotation.x) * k
-  L[1].rotation.x += (-swing - L[1].rotation.x) * k
-  L[2].rotation.x += (-swing * 0.8 - L[2].rotation.x) * k
-  L[3].rotation.x += (swing * 0.8 - L[3].rotation.x) * k
-}
+export { swingLimbs }
 
 export const glassMaterial = new MeshLambertMaterial({ color: '#cfeaf7', transparent: true, opacity: 0.3, depthWrite: false })
 
@@ -572,8 +587,10 @@ function ElevatorDoors({ ex, onClick }: { ex: number; onClick: (e: ThreeEvent<Mo
     [],
   )
   useFrame((_, dt) => {
-    const near = (p: Vector3) => Math.abs(p.x - ex) < 1.8 && p.z < -6.6
-    const want = near(me.pos) || near(walker) ? 1 : 0
+    const near = (p: { x: number; z: number }) => Math.abs(p.x - ex) < 1.8 && p.z < -6.6
+    let want = near(me.pos) ? 1 : 0
+    // 다른 입주민이 엘리베이터 앞에 와도 열린다
+    if (!want && lobbyPeers.current) for (const p of lobbyPeers.current.values()) if (near(p)) want = 1
     open.current += (want - open.current) * Math.min(1, dt * 4)
     const o = open.current * 1.12
     if (left.current) left.current.position.x = ex - 0.61 - o
@@ -613,60 +630,6 @@ export function Person({ look, p, yaw, sit }: { look: Look; p: [number, number, 
   return (
     <group ref={g} position={p} rotation={[0, yaw, 0]} scale={PEOPLE_SCALE}>
       <Character nickname="" limbs={limbs} hideName look={look} />
-    </group>
-  )
-}
-
-/** 정문 → 엘리베이터 → 창가를 오가는 직원 */
-const ROUTE: [number, number, number][] = [
-  [-4.9, 6.2, 0],
-  [-4.4, -1.8, 0],
-  [ELEVATORS[1], -8.2, 2.4],
-  [9.6, -1.5, 0],
-  [9.2, 3.6, 1.2],
-  [3.4, 6.6, 0],
-]
-function Walker() {
-  const g = useRef<Group>(null)
-  const limbs = useRef<Object3D[]>([]) as Limbs
-  const st = useRef({ i: 0, wait: 1, t: 0 })
-  const dir = useMemo(() => new Vector3(), [])
-  useFrame((_, raw) => {
-    const dt = Math.min(raw, 0.05)
-    const s = st.current
-    const node = g.current
-    if (!node) return
-    let moving = false
-    if (s.wait > 0) s.wait -= dt
-    else {
-      const [tx, tz, pause] = ROUTE[s.i]
-      dir.set(tx - walker.x, 0, tz - walker.z)
-      const d = dir.length()
-      if (d < 0.1) {
-        s.wait = pause
-        s.i = (s.i + 1) % ROUTE.length
-      } else {
-        dir.divideScalar(d)
-        walker.addScaledVector(dir, Math.min(d, 2.4 * dt))
-        moving = true
-        const yaw = Math.atan2(dir.x, dir.z)
-        let a = yaw - node.rotation.y
-        a = Math.atan2(Math.sin(a), Math.cos(a))
-        node.rotation.y += a * Math.min(1, dt * 8)
-      }
-    }
-    node.position.copy(walker)
-    s.t += moving ? dt * 8 : 0
-    swingLimbs(limbs.current, moving ? Math.sin(s.t) * 0.6 : 0, Math.min(1, dt * 12))
-  })
-  return (
-    <group ref={g} scale={PEOPLE_SCALE}>
-      <Character nickname="" limbs={limbs} hideName look={{ shirt: '#5f8fd0', hair: '#22201f', cap: null }} />
-      {/* 서류 가방 */}
-      <mesh position={[0.5, 0.45, 0.05]} castShadow>
-        <boxGeometry args={[0.18, 0.4, 0.5]} />
-        <meshLambertMaterial color="#6b4a32" />
-      </mesh>
     </group>
   )
 }
@@ -825,14 +788,17 @@ function LobbyCamera() {
 const LOW_POWER = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768)
 
 export function LobbyScene({
+  building,
   nickname,
   onNear,
   onAction,
 }: {
+  building: BuildingId
   nickname: string
   onNear: (n: LobbyNear) => void
   onAction: (a: LobbyAction) => void
 }) {
+  const lobbyOptions = useMemo(() => ({ building }), [building])
   const walkTo = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
     const to = new Vector3(e.point.x, 0, e.point.z)
@@ -901,9 +867,8 @@ export function LobbyScene({
       ))}
 
       <Person look={{ shirt: '#2f3f6e', hair: '#3a2418', cap: null }} p={[-11.0, 0, -6]} yaw={Math.PI / 2} />
-      <Person look={{ shirt: '#5fae5a', hair: '#4a2e1e', cap: null }} p={[-7.25, 0, -5.3]} yaw={-Math.PI / 2} />
-      <Person look={{ shirt: '#e8854a', hair: '#d9a441', cap: null }} p={[-1.95, 0.1, 1.1]} yaw={Math.PI / 2} sit />
-      <Walker />
+      <PresencePeers room="lobby" options={lobbyOptions} active me={lobbyMe} scale={PEOPLE_SCALE} speed={4.6} peersRef={lobbyPeers} />
+      {/* NPC 는 안내 데스크 직원 한 명만. 나머지 사람은 실제 입주민(실시간) */}
       <Me nickname={nickname} onNear={onNear} onAction={onAction} />
       <MoveFeedback target={lobbyTarget} pos={me.pos} y={ROOM_Y} />
       <LobbyCamera />

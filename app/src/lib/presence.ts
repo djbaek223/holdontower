@@ -3,15 +3,15 @@ import { api } from './api'
 import { REALTIME_URL } from './lounge'
 
 /**
- * 마을 실시간 세션: 다른 입주민이 마을을 걷는 모습만 함께 본다 (server/src/TownRoom.ts).
+ * 함께 걷는 모습만 보는 실시간 세션: 마을(town)과 빌딩 1층 로비(lobby) (server/src/PresenceRoom.ts).
  *  - 위치(x, z, 방향)와 별명만 주고받는다. 채팅·이모트·층 정보는 없다 (대화는 층 라운지에서만)
- *  - 마을에는 혼자인 상태로 바로 들어가고, 연결은 뒤에서 한다. 서버가 잠들어 있어(무료 플랜) 늦게 깨거나
- *    연결에 실패해도 마을은 그대로 쓸 수 있고, 잠시 뒤 다시 시도한다
+ *  - 혼자인 상태로 바로 들어가고, 연결은 뒤에서 한다. 서버가 잠들어 있어(무료 플랜) 늦게 깨거나
+ *    연결에 실패해도 화면은 그대로 쓸 수 있고, 잠시 뒤 다시 시도한다
  *  - 로그인이 안 돼 있거나 이용 제한 중이면(서버가 거절) 다시 시도하지 않는다
  */
 
 type ServerPlayer = { id: string; nickname: string; x: number; z: number; yaw: number }
-export type TownPeer = { id: string; nickname: string; x: number; z: number; yaw: number; tx: number; tz: number; tyaw: number }
+export type PresencePeer = { id: string; nickname: string; x: number; z: number; yaw: number; tx: number; tz: number; tyaw: number }
 type Me = { id: string; nickname: string; x: number; z: number; yaw: number }
 
 /** 움직이는 동안 위치를 보내는 최소 간격 (초당 5번) */
@@ -19,9 +19,11 @@ const SEND_MS = 200
 /** 연결 실패 뒤 다시 시도하는 간격 (점점 늘린다) */
 const RETRY_MS = [3000, 10000, 30000, 60000]
 
-export class TownSession {
+export type PresenceRoomName = 'town' | 'lobby'
+
+export class PresenceSession {
   /** 다른 사람들 (키: 서버 접속 번호). 매 프레임 읽는다 */
-  peers = new Map<string, TownPeer>()
+  peers = new Map<string, PresencePeer>()
   private room: Room | null = null
   private listeners = new Set<() => void>()
   private closed = false
@@ -30,7 +32,12 @@ export class TownSession {
   private lastSent = 0
   private last = { x: NaN, z: NaN, yaw: NaN }
 
-  constructor(private me: Me) {}
+  constructor(
+    private roomName: PresenceRoomName,
+    /** 방 종류별 입장 옵션 (로비는 빌딩) */
+    private options: Record<string, unknown>,
+    private me: Me,
+  ) {}
 
   /** 사람이 들어오거나 나갈 때 */
   subscribe(fn: () => void) {
@@ -53,7 +60,7 @@ export class TownSession {
       const token = api.mode === 'supabase' ? await api.accessToken() : null
       // 로컬 테스트(?local)는 토큰 대신 id·별명을 보낸다. 서버가 LOCAL_AUTH=1 일 때만 받아 준다
       const auth = token ? { token } : { local: { id: this.me.id, nickname: this.me.nickname } }
-      const room = await new Client(REALTIME_URL).joinOrCreate('town', { ...auth, x: this.me.x, z: this.me.z, yaw: this.me.yaw })
+      const room = await new Client(REALTIME_URL).joinOrCreate(this.roomName, { ...this.options, ...auth, x: this.me.x, z: this.me.z, yaw: this.me.yaw })
       if (this.closed) {
         room.leave()
         return
@@ -89,8 +96,8 @@ export class TownSession {
       this.sendNow()
     } catch (e) {
       const msg = String((e as Error)?.message ?? '')
-      // 로그인이 없거나 이용 제한: 다시 해도 안 된다
-      if (/not_authenticated|restricted/.test(msg)) return
+      // 로그인이 없거나 이용 제한, 잘못된 방: 다시 해도 안 된다
+      if (/not_authenticated|restricted|bad_room/.test(msg)) return
       this.retry()
     }
   }

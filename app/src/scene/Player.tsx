@@ -108,6 +108,15 @@ function BoxBody({ look, limbs }: { look: Look; limbs: Limbs }) {
   )
 }
 
+/** 걷기: 다리·팔 각도를 흔든다 (L = [왼다리, 오른다리, 왼팔, 오른팔]) */
+export function swingLimbs(L: Object3D[], swing: number, k: number) {
+  if (L.length !== 4) return
+  L[0].rotation.x += (swing - L[0].rotation.x) * k
+  L[1].rotation.x += (-swing - L[1].rotation.x) * k
+  L[2].rotation.x += (-swing * 0.8 - L[2].rotation.x) * k
+  L[3].rotation.x += (swing * 0.8 - L[3].rotation.x) * k
+}
+
 /** 색별 재질은 공유 */
 const materials = new Map<string, MeshLambertMaterial>()
 function colorMaterial(color: string) {

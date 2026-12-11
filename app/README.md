@@ -77,7 +77,7 @@ npm run build
 - 실시간: **Colyseus 서버**(`../server`)를 쓴다. 빌딩·층별 방, 30명이 차면 새 방. 서버가 입장 자격(입주 층·이용 제한)과 채팅 규칙을 다시 확인한다. 채팅은 저장하지 않는다. 실행: `npm --prefix ../server run dev`
 - 로컬 테스트(`?local`): 서버 없이 같은 브라우저의 탭끼리 `BroadcastChannel` 로 맞춘다. 탭마다 다른 사람으로 들어가려면 `?local&as=a`, `?local&as=b`
 - 여러 기기에서 만나려면 서버 저장이 필요하다: 구글 로그인(`VITE_LOGIN=google`)을 켜거나 Supabase 익명 로그인을 켠다. 지금처럼 브라우저 저장만 쓰면 라운지·소식은 같은 브라우저 안에서만 공유된다
-- 마을 실시간: 마을에서 다른 입주민이 걷는 모습이 보인다 (위치·별명만, 대화·이모트 없음). 서버 `town` 방, `src/lib/town.ts`·`src/scene/TownPeers.tsx`. 라운지처럼 여러 기기에서 보려면 구글 로그인이나 Supabase 익명 로그인이 켜져 있어야 한다
+- 마을·로비 실시간: 마을과 빌딩 1층 로비에서 다른 입주민이 걷는 모습이 보인다 (위치·별명만, 대화·이모트 없음). 서버 `town`·`lobby` 방, `src/lib/presence.ts`·`src/scene/PresencePeers.tsx`. 로비 NPC 는 안내 데스크 직원 한 명뿐. 라운지처럼 여러 기기에서 보려면 구글 로그인이나 Supabase 익명 로그인이 켜져 있어야 한다
 - 4단계에서 더한 것: 차단(F8), 위기 표현 감지와 안내(F9), 운영자 검토 화면(`?admin`), 이용 제한, 탈퇴 — `supabase/migrations/0003_stage4_safety.sql`
 
 ## 구조
