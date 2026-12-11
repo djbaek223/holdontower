@@ -178,7 +178,13 @@ function supabaseApi(client: SupabaseClient): Api {
       return toSession(data.session)
     },
     onAuthChange(cb) {
-      const { data } = client.auth.onAuthStateChange((_e, s) => cb(toSession(s)))
+      // supabase-js 는 저장된 로그인을 되살릴 때(INITIAL_SESSION) 인증 잠금을 쥔 채로 이 콜백을 부르고 끝나기를 기다린다.
+      // 콜백 안에서 바로 getSession 등 Supabase 를 다시 부르면 같은 잠금을 기다리며 서로 멈춰
+      // (다시 방문하면 빈 화면) 잠금이 풀린 다음 차례에 넘긴다 (supabase-js 권장 방식)
+      const { data } = client.auth.onAuthStateChange((_e, s) => {
+        const session = toSession(s)
+        setTimeout(() => cb(session), 0)
+      })
       return () => data.subscription.unsubscribe()
     },
     async signInWithGoogle() {
