@@ -47,8 +47,8 @@ export const BUILDINGS: BuildingConfig[] = [
     mergedFloorMax: 100,
     maxFloor: 150, // 평단 151만 원 이상은 옥상 (2단계 확정)
     position: [26, -29],
-    // 붉은 벽돌 + 줄무늬 차양
-    style: { wall: 'brick', trim: '#e2d6cb', frame: '#22252a', canopy: 'stripe', roof: '#5a5f66' },
+    // 낮은 사무동: 회색 석재 1층 + 띠 유리 + 흰 간판대(SK 빨강·hynix 주황) (OfficeBuilding)
+    style: { design: 'office', wall: 'brick', trim: '#e2d6cb', frame: '#22252a', canopy: 'stripe', roof: '#5a5f66' },
   },
 ]
 
