@@ -254,3 +254,31 @@ export function officeGlassTexture() {
     }
   })
 }
+
+/**
+ * 복셀 타일 (텍스처 한 장에 4×4 칸): 줄눈 + 칸마다 위·왼쪽은 밝고 아래·오른쪽은 어두운 테두리로
+ * 블록이 쌓인 듯한 외벽. 사무동 흰 외벽·회색 석재에 쓴다.
+ */
+export function voxelTileTexture(base: string, grout: string) {
+  return make(`voxel-tile-${base}-${grout}`, 128, 128, (ctx) => {
+    ctx.fillStyle = grout
+    ctx.fillRect(0, 0, 128, 128)
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const x = i * 32 + 1
+        const y = j * 32 + 1
+        ctx.fillStyle = base
+        ctx.fillRect(x, y, 30, 30)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)' // 위·왼쪽 밝은 테두리
+        ctx.fillRect(x, y, 30, 3)
+        ctx.fillRect(x, y, 3, 30)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.07)' // 아래·오른쪽 그늘
+        ctx.fillRect(x, y + 27, 30, 3)
+        ctx.fillRect(x + 27, y, 3, 30)
+        if ((i * 5 + j * 3) % 7 === 0) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.025)' // 칸마다 살짝 다른 톤
+          ctx.fillRect(x + 3, y + 3, 24, 24)
+        }
+      }
+  })
+}

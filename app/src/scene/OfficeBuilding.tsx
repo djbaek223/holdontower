@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { DoubleSide, MeshBasicMaterial } from 'three'
 import type { BuildingConfig } from '../config/buildings'
 import { BUILDING_SIZE, LOBBY_H } from './layout'
-import { interiorTexture, officeGlassTexture, repeated } from './patterns'
+import { interiorTexture, officeGlassTexture, repeated, voxelTileTexture } from './patterns'
 import { multiColorTextTexture, textTexture } from './textTexture'
 import { Prop, type Part } from './lowpoly'
 
@@ -32,7 +32,6 @@ const TOP = LOBBY_H + FLOORS * FLOOR_H + 2.4 // 간판대 위 = 지붕
 const floorLine = (f: number) => GLASS_Y0 + (GLASS_H / FLOORS) * f
 
 const WHITE = '#f6f8fb'
-const TILE_LINE = '#d9dee6'
 const STONE = '#c5cad2'
 const DARK = '#2b2f36'
 const LEAF = ['#4caf50', '#5cbf4a', '#43a047']
@@ -137,13 +136,6 @@ function samsungParts(): { solid: Part[]; glow: Part[] } {
     { k: 'box', p: [0, 0.2, 0], s: [w + 0.6, 0.4, d + 0.6], c: STONE },
     { k: 'box', p: [0, (0.4 + TOP) / 2, 0], s: [w, TOP - 0.4, d], c: WHITE },
   ]
-  for (let f = 0; f <= FLOORS; f++) {
-    const y = LOBBY_H + f * FLOOR_H
-    solid.push({ k: 'box', p: [0, y, FRONT + 0.02], s: [w, 0.08, 0.06], c: TILE_LINE })
-    solid.push({ k: 'box', p: [RIGHT + 0.02, y, 0], s: [0.06, 0.08, d], c: TILE_LINE })
-  }
-  for (const sx of [-1, 1]) solid.push({ k: 'box', p: [sx * (RIGHT - 0.3), TOP / 2, FRONT - 0.3], s: [0.8, TOP, 0.8], c: '#f6f7f9' })
-  solid.push({ k: 'box', p: [RIGHT - 0.3, TOP / 2, -FRONT + 0.3], s: [0.8, TOP, 0.8], c: '#f6f7f9' })
   const cw = (SS_CURTAIN.x1 - SS_CURTAIN.x0) / SS_CURTAIN.cols
   for (let i = 0; i <= SS_CURTAIN.cols; i++)
     solid.push({ k: 'box', p: [SS_CURTAIN.x0 + i * cw, (GLASS_Y0 + GLASS_Y1) / 2, FRONT + 0.08], s: [0.14, GLASS_H + 0.14, 0.14], c: SS_MULLION })
@@ -155,7 +147,7 @@ function samsungParts(): { solid: Part[]; glow: Part[] } {
   for (let f = 0; f <= FLOORS; f++)
     solid.push({ k: 'box', p: [RIGHT + 0.08, floorLine(f), (SS_SIDE.z0 + SS_SIDE.z1) / 2], s: [0.14, 0.14, SS_SIDE.z1 - SS_SIDE.z0 + 0.14], c: SS_MULLION })
   solid.push({ k: 'box', p: [RIGHT + 0.05, (LOBBY_H + TOP) / 2, SS_SIDE.z1 + 0.5], s: [0.12, TOP - LOBBY_H, 0.35], c: SS_BLUE }) // 파란 세로 띠
-  solid.push({ k: 'box', p: [-1.3, TOP - 1.2, FRONT + 0.2], s: [7.9, 2.2, 0.55], c: SS_BLUE }) // 파란 간판대
+  solid.push({ k: 'box', p: [-1.0, TOP - 1.2, FRONT + 0.2], s: [8.5, 2.2, 0.55], c: SS_BLUE }) // 파란 간판대 (정면 대부분)
   solid.push(...roofRim('#f3f4f6'))
   solid.push({ k: 'box', p: [0.4, TOP + 0.9, -1], s: [4.6, 1.7, 3.8], c: '#d9dde3' })
   solid.push({ k: 'box', p: [0.4, TOP + 1.85, -1], s: [4.9, 0.22, 4.1], c: '#5d636c' })
@@ -176,6 +168,10 @@ function SamsungOffice({ b }: { b: BuildingConfig }) {
   }, [])
   const mats = useMemo(
     () => ({
+      tiles: [
+        { mat: tileMat('#f7f9fc', '#d5dbe4', WALL_FRONT, w, TOP - 0.4), side: 'front', y0: 0.4, y1: TOP, out: 0.012, span: w },
+        { mat: tileMat('#f7f9fc', '#d5dbe4', WALL_SIDE, d, TOP - 0.4), side: 'right', y0: 0.4, y1: TOP, out: 0.012, span: d },
+      ] as WallPanel[],
       curtain: officeGlass(SS_CURTAIN.cols, FLOORS),
       side: officeGlass(SS_SIDE.cols, FLOORS),
       lobby: lobbyGlass('#fff1d6', 2, 1),
@@ -186,6 +182,7 @@ function SamsungOffice({ b }: { b: BuildingConfig }) {
   return (
     <>
       <Prop id={`office-${b.id}`} parts={parts.solid} glow={parts.glow} />
+      <WallTiles panels={mats.tiles} />
       <mesh position={[(SS_CURTAIN.x0 + SS_CURTAIN.x1) / 2, (GLASS_Y0 + GLASS_Y1) / 2, FRONT + 0.03]} material={mats.curtain}>
         <planeGeometry args={[SS_CURTAIN.x1 - SS_CURTAIN.x0, GLASS_H]} />
       </mesh>
@@ -193,8 +190,8 @@ function SamsungOffice({ b }: { b: BuildingConfig }) {
         <planeGeometry args={[SS_SIDE.z1 - SS_SIDE.z0, GLASS_H]} />
       </mesh>
       <LobbyGlass lobby={mats.lobby} side={mats.lobbySide} />
-      <mesh position={[-1.3, TOP - 1.2, FRONT + 0.48]}>
-        <planeGeometry args={[6.6, 1.65]} />
+      <mesh position={[-1.0, TOP - 1.2, FRONT + 0.48]}>
+        <planeGeometry args={[7.0, 1.75]} />
         <meshBasicMaterial map={textTexture(b.name, { size: 96, width: 640, height: 160 })} transparent toneMapped={false} />
       </mesh>
       <mesh position={[0, 4.0, FRONT + 1.91]}>
@@ -225,20 +222,14 @@ function skParts(): { solid: Part[]; glow: Part[] } {
     // 1층 회색 석재 (조금 두껍게 감싼다)
     { k: 'box', p: [0, (0.4 + LOBBY_H + 0.2) / 2, 0], s: [w + 0.14, LOBBY_H - 0.2, d + 0.14], c: SK_LOBBY },
   ]
-  // 1층 석재 줄눈
-  for (const y of [1.6, 2.8, 4.0]) {
-    // 정면은 유리문 양옆에만
-    for (const sx of [-1, 1]) solid.push({ k: 'box', p: [sx * 3.85, y, FRONT + 0.08], s: [2.4, 0.06, 0.04], c: '#949aa3' })
-    solid.push({ k: 'box', p: [RIGHT + 0.08, y, 0], s: [0.04, 0.06, d + 0.14], c: '#949aa3' })
-  }
   // 정면 띠 유리 창틀: 가는 세로 멀리언 + 층마다 튀어나온 흰 선반
   const cw = (SK_RIBBON.x1 - SK_RIBBON.x0) / SK_RIBBON.cols
   for (let i = 0; i <= SK_RIBBON.cols; i++)
     solid.push({ k: 'box', p: [SK_RIBBON.x0 + i * cw, (GLASS_Y0 + GLASS_Y1) / 2, FRONT + 0.07], s: [0.1, GLASS_H, 0.1], c: SK_MULLION })
   for (let f = 0; f <= FLOORS; f++)
     solid.push({ k: 'box', p: [0, floorLine(f), FRONT + 0.28], s: [w * 0.94, 0.2, 0.56], c: '#fbfbfc' })
-  // 모서리 흰 기둥
-  for (const sx of [-1, 1]) solid.push({ k: 'box', p: [sx * (RIGHT - 0.25), (LOBBY_H + TOP) / 2, FRONT - 0.25], s: [0.7, TOP - LOBBY_H, 0.7], c: '#f7f8fa' })
+  // 차양 위 짙은 간판판
+  solid.push({ k: 'box', p: [0, 4.72, FRONT + 0.22], s: [4.8, 0.7, 0.36], c: '#33373e' })
   // 맨 위 흰 간판대 (전체 폭)
   solid.push({ k: 'box', p: [0, TOP - 1.25, FRONT + 0.15], s: [w + 0.1, 2.3, 0.5], c: '#fdfdfe' })
   // ---- 오른쪽 면
@@ -280,6 +271,12 @@ function SkOffice({ b }: { b: BuildingConfig }) {
   }, [])
   const mats = useMemo(
     () => ({
+      tiles: [
+        { mat: tileMat('#f7f9fc', '#d5dbe4', WALL_FRONT, w, TOP - LOBBY_H - 0.2), side: 'front', y0: LOBBY_H + 0.2, y1: TOP, out: 0.012, span: w },
+        { mat: tileMat('#f7f9fc', '#d5dbe4', WALL_SIDE, d, TOP - LOBBY_H - 0.2), side: 'right', y0: LOBBY_H + 0.2, y1: TOP, out: 0.012, span: d },
+        { mat: tileMat('#b3b9c1', '#8e959e', WALL_FRONT, w + 0.14, LOBBY_H - 0.2, 0.8), side: 'front', y0: 0.4, y1: LOBBY_H + 0.2, out: 0.075, span: w + 0.14 },
+        { mat: tileMat('#b3b9c1', '#8e959e', WALL_SIDE, d + 0.14, LOBBY_H - 0.2, 0.8), side: 'right', y0: 0.4, y1: LOBBY_H + 0.2, out: 0.075, span: d + 0.14 },
+      ] as WallPanel[],
       ribbon: officeGlass(SK_RIBBON.cols, FLOORS),
       side: officeGlass(2, FLOORS),
       lobby: lobbyGlass('#fff1d6', 2, 1),
@@ -290,6 +287,7 @@ function SkOffice({ b }: { b: BuildingConfig }) {
   return (
     <>
       <Prop id={`office-${b.id}`} parts={parts.solid} glow={parts.glow} />
+      <WallTiles panels={mats.tiles} />
       <mesh position={[(SK_RIBBON.x0 + SK_RIBBON.x1) / 2, (GLASS_Y0 + GLASS_Y1) / 2, FRONT + 0.03]} material={mats.ribbon}>
         <planeGeometry args={[SK_RIBBON.x1 - SK_RIBBON.x0, GLASS_H]} />
       </mesh>
@@ -298,13 +296,22 @@ function SkOffice({ b }: { b: BuildingConfig }) {
       </mesh>
       <LobbyGlass lobby={mats.lobby} side={mats.lobbySide} out={0.09} />
       {/* 간판: 맨 위 흰 간판대, 차양 앞, 표지석 (글씨만, 로고 도형 없음) */}
+      {/* 흰 간판대 면: 조명 영향 없이 새하얗게 (앞면, 오른쪽 끝면) */}
+      <mesh position={[0, TOP - 1.25, FRONT + 0.405]}>
+        <planeGeometry args={[w + 0.1, 2.3]} />
+        <meshBasicMaterial color="#fdfdfe" />
+      </mesh>
+      <mesh position={[RIGHT + 0.055, TOP - 1.25, FRONT + 0.15]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[0.5, 2.3]} />
+        <meshBasicMaterial color="#eef1f5" />
+      </mesh>
       <mesh position={[0, TOP - 1.25, FRONT + 0.41]}>
         <planeGeometry args={[8.2, 1.9]} />
         <meshBasicMaterial map={multiColorTextTexture(SK_NAME, { size: 120, width: 820, height: 190 })} transparent toneMapped={false} />
       </mesh>
-      <mesh position={[0, 4.0, FRONT + 1.91]}>
-        <planeGeometry args={[3.2, 0.42]} />
-        <meshBasicMaterial map={multiColorTextTexture(SK_NAME, { size: 66, width: 600, height: 84 })} transparent toneMapped={false} />
+      <mesh position={[0, 4.72, FRONT + 0.41]}>
+        <planeGeometry args={[3.6, 0.55]} />
+        <meshBasicMaterial map={multiColorTextTexture(SK_NAME, { size: 72, width: 600, height: 92 })} transparent toneMapped={false} />
       </mesh>
       <mesh position={[MX, 1.2, MZ + 0.04]}>
         <planeGeometry args={[2.2, 0.66]} />
@@ -313,6 +320,33 @@ function SkOffice({ b }: { b: BuildingConfig }) {
     </>
   )
 }
+
+/** 복셀 타일 한 칸 크기 (월드 단위) */
+const TILE = 0.62
+/** 외벽 타일 판: 조명 영향을 받지 않아(MeshBasic) 그늘진 면도 참고 이미지처럼 밝게 보인다. 면마다 살짝 다른 밝기 */
+function tileMat(base: string, grout: string, tint: string, wx: number, hy: number, tile = TILE) {
+  return new MeshBasicMaterial({ map: repeated(voxelTileTexture(base, grout), wx / (tile * 4), hy / (tile * 4)), color: tint })
+}
+type WallPanel = { mat: MeshBasicMaterial; side: 'front' | 'right'; y0: number; y1: number; out: number; span: number }
+function WallTiles({ panels }: { panels: WallPanel[] }) {
+  return (
+    <>
+      {panels.map((p, i) =>
+        p.side === 'front' ? (
+          <mesh key={i} position={[0, (p.y0 + p.y1) / 2, FRONT + p.out]} material={p.mat}>
+            <planeGeometry args={[p.span, p.y1 - p.y0]} />
+          </mesh>
+        ) : (
+          <mesh key={i} position={[RIGHT + p.out, (p.y0 + p.y1) / 2, 0]} rotation={[0, Math.PI / 2, 0]} material={p.mat}>
+            <planeGeometry args={[p.span, p.y1 - p.y0]} />
+          </mesh>
+        ),
+      )}
+    </>
+  )
+}
+const WALL_FRONT = '#ffffff'
+const WALL_SIDE = '#e6ebf2' // 오른쪽 면은 조금 어둡게 (입체감)
 
 /** 1층 유리 (정문 유리문, 오른쪽 면 큰 창): 따뜻한 로비 실내 */
 function LobbyGlass({ lobby, side, out = 0.03 }: { lobby: MeshBasicMaterial; side: MeshBasicMaterial; out?: number }) {
