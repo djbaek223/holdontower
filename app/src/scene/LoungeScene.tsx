@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
-import { CanvasTexture, Group, Object3D, OrthographicCamera, SRGBColorSpace, Vector3 } from 'three'
+import { CanvasTexture, Group, Object3D, SRGBColorSpace, Vector3 } from 'three'
 import { Prop, hash, type Part } from './lowpoly'
 import { Character, lookOf, useMyLook, type Look } from './Player'
 import { pixelTexture, voxelPlant } from './ElevatorScene'
@@ -9,6 +9,8 @@ import { PEOPLE_SCALE, Person, floorTexture, glassMaterial, lift, swingLimbs } f
 import { repeated } from './patterns'
 import { makeNav, type Rect } from './nav'
 import { MoveFeedback, ROOM_Y, showInvalidDestination } from './MoveFeedback'
+import { RoomCamera, type RoomView } from './RoomCamera'
+import { clickBlocked, roomGesture } from './touchGesture'
 import { player } from '../store'
 import type { LoungeSession } from '../lib/lounge'
 
@@ -48,6 +50,7 @@ export function spawnLounge() {
   me.yaw = Math.PI / 2
   me.target = null
   me.path = []
+  view.free = null // 들어올 때는 다시 캐릭터를 따라간다
 }
 
 // ---------------------------------------------------------------- 바닥·받침
@@ -638,68 +641,13 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
   )
 }
 
-// ---------------------------------------------------------------- 카메라 (휠·핀치 줌)
+// ---------------------------------------------------------------- 카메라 (RoomCamera: 휠·핀치 줌, 드래그 화면 이동)
 
 const VIEW = new Vector3(1, 0.92, 1.12).normalize()
 const CENTER = new Vector3(0, 1.4, 0.6)
-const view = { zoom: 1 }
-const clampZoom = (z: number) => Math.min(3, Math.max(0.75, z))
+const view: RoomView = { zoom: 1, free: null }
+const loungeBaseZoom = (w: number, h: number, portrait: boolean) => (portrait ? Math.min(w / 18, h / 26) : Math.min(w / 44, h / 30))
 
-function LoungeCamera() {
-  const camera = useThree((s) => s.camera) as OrthographicCamera
-  const size = useThree((s) => s.size)
-  const el = useThree((s) => s.gl.domElement)
-  const look = useRef<Vector3 | null>(null)
-  const zoomNow = useRef(view.zoom)
-  useEffect(() => {
-    const wheel = (e: WheelEvent) => {
-      e.preventDefault()
-      view.zoom = clampZoom(view.zoom * Math.exp(-e.deltaY * 0.0015))
-    }
-    let pinch: { d: number; z: number } | null = null
-    const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
-    const start = (e: TouchEvent) => {
-      if (e.touches.length === 2) pinch = { d: dist(e.touches), z: view.zoom }
-    }
-    const move = (e: TouchEvent) => {
-      if (!pinch || e.touches.length !== 2) return
-      e.preventDefault()
-      view.zoom = clampZoom((pinch.z * dist(e.touches)) / pinch.d)
-    }
-    const end = (e: TouchEvent) => {
-      if (e.touches.length < 2) pinch = null
-    }
-    el.addEventListener('wheel', wheel, { passive: false })
-    el.addEventListener('touchstart', start, { passive: true })
-    el.addEventListener('touchmove', move, { passive: false })
-    el.addEventListener('touchend', end)
-    el.style.touchAction = 'none'
-    return () => {
-      el.removeEventListener('wheel', wheel)
-      el.removeEventListener('touchstart', start)
-      el.removeEventListener('touchmove', move)
-      el.removeEventListener('touchend', end)
-    }
-  }, [el])
-  useFrame((_, dt) => {
-    const portrait = size.width < size.height * 0.9
-    const base = portrait ? Math.min(size.width / 18, size.height / 26) : Math.min(size.width / 44, size.height / 30)
-    zoomNow.current += (view.zoom - zoomNow.current) * Math.min(1, dt * 10)
-    const zoom = base * zoomNow.current
-    const follow = Math.max(portrait ? 0.75 : 0, Math.min(1, (zoomNow.current - 1) / 0.8))
-    const want = tmp.copy(CENTER).lerp(me.pos, follow * (portrait ? 1 : 0.9))
-    if (portrait) want.setY(1.2)
-    if (!look.current) look.current = want.clone()
-    else look.current.lerp(want, Math.min(1, dt * 4))
-    camera.position.copy(look.current).addScaledVector(VIEW, 90)
-    camera.lookAt(look.current)
-    if (Math.abs(camera.zoom - zoom) > 1e-3) {
-      camera.zoom = zoom
-      camera.updateProjectionMatrix()
-    }
-  })
-  return null
-}
 
 // ---------------------------------------------------------------- 분위기용 사람들 (실제 입주민 아님, 이름표 없음)
 
@@ -732,6 +680,7 @@ export function LoungeScene({
 }) {
   const floorTex = useMemo(() => repeated(floorTexture(), (ROOM.x1 - ROOM.x0 + 0.6) / 8, (ROOM.z1 - ROOM.z0) / 8), [])
   const onFloor = (e: ThreeEvent<MouseEvent>) => {
+    if (clickBlocked(e.delta, roomGesture)) return // 화면 드래그·핀치는 이동 아님
     e.stopPropagation()
     if (nav.blocked(e.point.x, e.point.z)) {
       // 가구 위: 이동하지 않고 거절 표시만
@@ -741,11 +690,13 @@ export function LoungeScene({
     walkTo(e.point.x, e.point.z)
   }
   const board = (e: ThreeEvent<MouseEvent>) => {
+    if (clickBlocked(e.delta, roomGesture)) return
     e.stopPropagation()
     walkToBoard()
     onOpenBoard()
   }
   const toLift = (e: ThreeEvent<MouseEvent>) => {
+    if (clickBlocked(e.delta, roomGesture)) return
     e.stopPropagation()
     onElevator()
   }
@@ -814,7 +765,7 @@ export function LoungeScene({
       <Peers session={session} />
       <Me nickname={nickname} myId={myId} session={session} onNear={onNear} />
       <MoveFeedback target={loungeTarget} pos={me.pos} y={ROOM_Y} />
-      <LoungeCamera />
+      <RoomCamera view={view} center={CENTER} dir={VIEW} distance={90} baseZoom={loungeBaseZoom} zoomRange={[0.75, 3]} bounds={ROOM} me={me.pos} target={loungeTarget} />
     </Canvas>
   )
 }

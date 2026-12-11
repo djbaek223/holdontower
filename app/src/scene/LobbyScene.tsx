@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { CanvasTexture, Group, MeshLambertMaterial, NearestFilter, Object3D, OrthographicCamera, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
+import { CanvasTexture, Group, MeshLambertMaterial, NearestFilter, Object3D, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
 import { Prop, hash, type Part } from './lowpoly'
 import { Character, useMyLook, type Look, swingLimbs } from './Player'
 import { voxelPlant } from './ElevatorScene'
@@ -8,6 +8,8 @@ import { player } from '../store'
 import { makeNav, type Rect } from './nav'
 import { MoveFeedback, ROOM_Y, showInvalidDestination } from './MoveFeedback'
 import { PresencePeers } from './PresencePeers'
+import { RoomCamera, type RoomView } from './RoomCamera'
+import { clickBlocked, roomGesture } from './touchGesture'
 import type { PresencePeer } from '../lib/presence'
 import type { BuildingConfig } from '../config/buildings'
 
@@ -73,6 +75,7 @@ export function spawnLobby(from: 'entrance' | 'elevator') {
   me.target = null
   me.path = []
   me.then = null
+  view.free = null // 들어올 때는 다시 캐릭터를 따라간다
 }
 
 /** 가까운 엘리베이터 앞까지 걸어가서 탄다 */
@@ -722,68 +725,9 @@ const CENTER = new Vector3(0.2, 1.4, 0.8)
 const ZOOM_MIN = 0.75
 const ZOOM_MAX = 3
 /** 기본 배율 대비 확대 배수 (로비를 다시 들어와도 유지) */
-const view = { zoom: 1 }
-const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
+const view: RoomView = { zoom: 1, free: null }
+const lobbyBaseZoom = (w: number, h: number, portrait: boolean) => (portrait ? Math.min(w / 17, h / 24) : Math.min(w / 37, h / 25))
 
-function LobbyCamera() {
-  const camera = useThree((s) => s.camera) as OrthographicCamera
-  const size = useThree((s) => s.size)
-  const el = useThree((s) => s.gl.domElement)
-  const look = useRef<Vector3 | null>(null)
-  const zoomNow = useRef(view.zoom)
-
-  // 휠 줌 + 두 손가락 핀치 줌
-  useEffect(() => {
-    const wheel = (e: WheelEvent) => {
-      e.preventDefault()
-      view.zoom = clampZoom(view.zoom * Math.exp(-e.deltaY * 0.0015))
-    }
-    let pinch: { dist: number; zoom: number } | null = null
-    const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
-    const start = (e: TouchEvent) => {
-      if (e.touches.length === 2) pinch = { dist: dist(e.touches), zoom: view.zoom }
-    }
-    const move = (e: TouchEvent) => {
-      if (!pinch || e.touches.length !== 2) return
-      e.preventDefault()
-      view.zoom = clampZoom((pinch.zoom * dist(e.touches)) / pinch.dist)
-    }
-    const end = (e: TouchEvent) => {
-      if (e.touches.length < 2) pinch = null
-    }
-    el.addEventListener('wheel', wheel, { passive: false })
-    el.addEventListener('touchstart', start, { passive: true })
-    el.addEventListener('touchmove', move, { passive: false })
-    el.addEventListener('touchend', end)
-    el.style.touchAction = 'none'
-    return () => {
-      el.removeEventListener('wheel', wheel)
-      el.removeEventListener('touchstart', start)
-      el.removeEventListener('touchmove', move)
-      el.removeEventListener('touchend', end)
-    }
-  }, [el])
-
-  useFrame((_, dt) => {
-    const portrait = size.width < size.height * 0.9
-    const base = portrait ? Math.min(size.width / 17, size.height / 24) : Math.min(size.width / 37, size.height / 25)
-    zoomNow.current += (view.zoom - zoomNow.current) * Math.min(1, dt * 10)
-    const zoom = base * zoomNow.current
-    // 확대할수록 내 캐릭터를 따라간다 (세로 화면은 처음부터 따라감)
-    const follow = Math.max(portrait ? 0.75 : 0, Math.min(1, (zoomNow.current - 1) / 0.8))
-    const want = tmp.copy(CENTER).lerp(me.pos, follow * (portrait ? 1 : 0.9))
-    if (portrait) want.setY(1.2)
-    if (!look.current) look.current = want.clone()
-    else look.current.lerp(want, Math.min(1, dt * 4))
-    camera.position.copy(look.current).addScaledVector(VIEW, 80)
-    camera.lookAt(look.current)
-    if (Math.abs(camera.zoom - zoom) > 1e-3) {
-      camera.zoom = zoom
-      camera.updateProjectionMatrix()
-    }
-  })
-  return null
-}
 
 const LOW_POWER = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768)
 
@@ -800,6 +744,7 @@ export function LobbyScene({
 }) {
   const lobbyOptions = useMemo(() => ({ building }), [building])
   const walkTo = (e: ThreeEvent<MouseEvent>) => {
+    if (clickBlocked(e.delta, roomGesture)) return // 화면 드래그·핀치는 이동 아님
     e.stopPropagation()
     const to = new Vector3(e.point.x, 0, e.point.z)
     if (nav.blocked(to.x, to.z)) {
@@ -811,6 +756,7 @@ export function LobbyScene({
     goTo(to, nearOf(to) === 'exit' ? 'exit' : null)
   }
   const toElevator = (ex: number) => (e: ThreeEvent<MouseEvent>) => {
+    if (clickBlocked(e.delta, roomGesture)) return
     e.stopPropagation()
     goTo(new Vector3(ex, 0, -8.3), 'board')
   }
@@ -871,7 +817,7 @@ export function LobbyScene({
       {/* NPC 는 안내 데스크 직원 한 명만. 나머지 사람은 실제 입주민(실시간) */}
       <Me nickname={nickname} onNear={onNear} onAction={onAction} />
       <MoveFeedback target={lobbyTarget} pos={me.pos} y={ROOM_Y} />
-      <LobbyCamera />
+      <RoomCamera view={view} center={CENTER} dir={VIEW} distance={80} baseZoom={lobbyBaseZoom} zoomRange={[ZOOM_MIN, ZOOM_MAX]} bounds={ROOM} me={me.pos} target={lobbyTarget} />
     </Canvas>
   )
 }
