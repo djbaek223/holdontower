@@ -1,6 +1,7 @@
 /**
- * 마을 방 통합 테스트: 실제 Colyseus 서버를 띄우고 클라이언트 여러 개로 확인한다.
- *  위치 동기화, 섬 밖 좌표 제한, 채팅·이모트는 전달하지 않음, 인증 없는 입장 거부, 30명 넘으면 방 나누기, 나가면 사라짐
+ * 마을(town)·빌딩 로비(lobby) 방 통합 테스트: 실제 Colyseus 서버를 띄우고 클라이언트 여러 개로 확인한다.
+ *  마을: 위치 동기화, 섬 밖 좌표 제한, 채팅·이모트는 전달하지 않음, 인증 없는 입장 거부, 30명 넘으면 방 나누기, 나가면 사라짐
+ *  로비: 같은 빌딩끼리만 같은 방(마을과도 분리), 로비 바닥 범위 제한, 없는 빌딩 거부, 채팅 미전달
  */
 import { spawn } from 'node:child_process'
 import { Callbacks, Client } from '@colyseus/sdk'
@@ -22,9 +23,9 @@ await new Promise<void>((resolve, reject) => {
 })
 
 type Seen = { players: Map<string, { id: string; nickname: string; x: number; z: number }>; msgs: string[] }
-async function join(id: string, extra: Record<string, unknown> = {}) {
+async function join(id: string, extra: Record<string, unknown> = {}, kind: 'town' | 'lobby' = 'town') {
   const client = new Client(URL)
-  const room = await client.joinOrCreate('town', { local: { id, nickname: `닉${id}` }, x: 0, z: 16, yaw: 0, ...extra })
+  const room = await client.joinOrCreate(kind, { local: { id, nickname: `닉${id}` }, x: 0, z: 16, yaw: 0, ...extra })
   const seen: Seen = { players: new Map(), msgs: [] }
   const cb = Callbacks.get(room)
   cb.onAdd('players', (p: any, key: any) => {
@@ -93,6 +94,35 @@ try {
   await sleep(400)
   ok(!find(b.seen, 'A'), 'A 가 나가면 B 화면에서 사라진다')
   for (const c of [b, ...more]) await c.room.leave()
+
+  // ---------- 로비
+  const l1 = await join('L1', { building: 'samsung', x: 0, z: 0 }, 'lobby')
+  const l2 = await join('L2', { building: 'samsung', x: 1, z: 1 }, 'lobby')
+  const h1 = await join('H1', { building: 'skhynix', x: 0, z: 0 }, 'lobby')
+  const t1 = await join('T1')
+  await sleep(400)
+  ok(l1.room.roomId === l2.room.roomId, '같은 빌딩 로비 두 사람이 같은 방')
+  ok(find(l2.seen, 'L1')?.nickname === '닉L1', '로비에서 서로 별명과 함께 보인다')
+  ok(h1.room.roomId !== l1.room.roomId && !find(h1.seen, 'L1'), '다른 빌딩 로비는 다른 방, 서로 안 보인다')
+  ok(t1.room.roomId !== l1.room.roomId && !find(t1.seen, 'L1') && !find(l1.seen, 'T1'), '마을과 로비는 서로 안 보인다')
+  l1.room.send('move', { x: 50, z: -50, yaw: 0 })
+  await sleep(300)
+  ok(find(l2.seen, 'L1')!.x === 13 && find(l2.seen, 'L1')!.z === -10, '로비 밖 좌표는 로비 바닥 범위로 맞춘다')
+  l1.room.send('move', { x: -4, z: 3, yaw: 1 })
+  await sleep(300)
+  ok(find(l2.seen, 'L1')!.x === -4 && find(l2.seen, 'L1')!.z === 3, '로비에서 움직인 위치가 보인다')
+  let badRoom = ''
+  try {
+    await new Client(URL).joinOrCreate('lobby', { building: 'nowhere', local: { id: 'Z', nickname: 'z' } })
+  } catch (e) {
+    badRoom = String((e as Error).message)
+  }
+  ok(badRoom.includes('bad_room'), `없는 빌딩 로비는 거부 (${badRoom})`)
+  l2.seen.msgs.length = 0
+  l1.room.send('chat', { text: '로비 채팅' })
+  await sleep(500)
+  ok(l2.seen.msgs.length === 0 && !find(l2.seen, 'L1'), '로비에서도 채팅은 전달하지 않고, 보낸 클라이언트는 내보낸다')
+  for (const c of [l2, h1, t1]) await c.room.leave()
 } catch (e) {
   console.error(e)
   failed++

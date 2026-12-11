@@ -41,7 +41,7 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
 
   return (
     <div className="lobby-screen" role="dialog" aria-label={`${b.name} 1층 로비`}>
-      <LobbyScene nickname={nickname} onNear={setNear} onAction={act} />
+      <LobbyScene building={b.id} nickname={nickname} onNear={setNear} onAction={act} />
       <header className="elevator-head">
         <span className="chip">{b.name} · 1층 로비</span>
         <button className="chip button" onClick={() => leaveBuilding(b)}>
