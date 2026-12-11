@@ -15,6 +15,8 @@ export interface BuildingConfig {
   position: [number, number]
   /** 외관 */
   style: {
+    /** 건물 모양: tower = 층 모듈을 층 수만큼 쌓은 타워, office = 낮은 사무동 (층 수와 높이 무관) */
+    design?: 'tower' | 'office'
     /** 외벽 패턴 */
     wall: 'concrete' | 'brick'
     /** 층 사이 띠, 처마 */
@@ -35,8 +37,8 @@ export const BUILDINGS: BuildingConfig[] = [
     mergedFloorMax: 5,
     maxFloor: 30, // 평단 31만 원 이상은 옥상 (2단계 확정)
     position: [-26, -29],
-    // 밝은 콘크리트 + 검은 창틀 유리
-    style: { wall: 'concrete', trim: '#a9adb3', frame: '#22252a', canopy: 'dark', roof: '#6b7078' },
+    // 낮은 사무동: 흰 타일 + 파란 유리 커튼월 + 파란 간판 (OfficeBuilding)
+    style: { design: 'office', wall: 'concrete', trim: '#a9adb3', frame: '#22252a', canopy: 'dark', roof: '#6b7078' },
   },
   {
     id: 'skhynix',
@@ -45,8 +47,8 @@ export const BUILDINGS: BuildingConfig[] = [
     mergedFloorMax: 100,
     maxFloor: 150, // 평단 151만 원 이상은 옥상 (2단계 확정)
     position: [26, -29],
-    // 붉은 벽돌 + 줄무늬 차양
-    style: { wall: 'brick', trim: '#e2d6cb', frame: '#22252a', canopy: 'stripe', roof: '#5a5f66' },
+    // 낮은 사무동: 회색 석재 1층 + 띠 유리 + 흰 간판대(SK 빨강·hynix 주황) (OfficeBuilding)
+    style: { design: 'office', wall: 'brick', trim: '#e2d6cb', frame: '#22252a', canopy: 'stripe', roof: '#5a5f66' },
   },
 ]
 

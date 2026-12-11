@@ -8,6 +8,8 @@ import { BUILDING_SIZE, FLOOR_H, LOBBY_H, ROOF_H, buildingHeight, entrancePoint,
 import { interiorTexture, repeated } from './patterns'
 import { textTexture } from './textTexture'
 import { Prop, hash, type Part } from './lowpoly'
+import { OfficeBuilding } from './OfficeBuilding'
+import { isOffice } from './buildingDesign'
 
 const tmp = new Object3D()
 const tmpColor = new Color()
@@ -139,22 +141,30 @@ function FloorMarkers({ b }: { b: BuildingConfig }) {
 }
 
 export function Building({ b }: { b: BuildingConfig }) {
-  const { w, d } = BUILDING_SIZE
-  const top = buildingHeight(b)
-  const entrance = useMemo(() => entrancePoint(b), [b])
-  const blocks = useMemo(() => towerBlocks(b), [b])
-  const lobbyGlass = useMemo(() => repeated(interiorTexture(), 2, 1), [])
-
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta)) return // 카메라 조작은 무시
     e.stopPropagation()
     useApp.getState().select({ kind: 'building', id: b.id })
     reportInteraction('tap')
-    player.target = entrance.clone()
+    player.target = entrancePoint(b)
   }
-
   return (
     <group position={[b.position[0], 0, b.position[1]]} onClick={onClick}>
+      {isOffice(b) ? <OfficeBuilding b={b} /> : <Tower b={b} />}
+    </group>
+  )
+}
+
+/** 층 모듈을 층 수만큼 쌓은 타워 (SK하이닉스) */
+function Tower({ b }: { b: BuildingConfig }) {
+  const { w, d } = BUILDING_SIZE
+  const top = buildingHeight(b)
+  const blocks = useMemo(() => towerBlocks(b), [b])
+  const lobbyGlass = useMemo(() => repeated(interiorTexture(), 2, 1), [])
+
+
+  return (
+    <>
       <Prop id={`tower-${b.id}`} parts={blocks} />
       <Windows b={b} />
 
@@ -188,6 +198,6 @@ export function Building({ b }: { b: BuildingConfig }) {
         <planeGeometry args={[6, 1.2]} />
         <meshBasicMaterial map={textTexture(b.name, { size: 90, width: 640, height: 128, color: '#fde68a', bg: '#1b1e23cc' })} transparent />
       </mesh>
-    </group>
+    </>
   )
 }
