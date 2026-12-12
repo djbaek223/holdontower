@@ -8,10 +8,9 @@ import { voxelPlant } from './voxel'
 import { player } from '../store'
 import { makeNav, type Rect } from './nav'
 import { MoveFeedback, ROOM_Y, showInvalidDestination } from './MoveFeedback'
-import { PresencePeers } from './PresencePeers'
 import { RoomCamera, type RoomView } from './RoomCamera'
 import { clickBlocked, roomGesture } from './touchGesture'
-import type { PresencePeer } from '../lib/presence'
+import type { LobbyBoard } from '../lib/api'
 import { getBuilding, type BuildingConfig } from '../config/buildings'
 import { multiColorTextTexture, textTexture } from './textTexture'
 import { CAR_STAND_Z, Lift, wallAround } from './Lift'
@@ -29,13 +28,15 @@ const ROOM = { x0: -13, x1: 13, z0: -10, z1: 10, h: 5.2 }
 const H = ROOM.h
 /** 엘리베이터 x 위치 (한 대, 뒤 벽 가운데 쪽) */
 const ELEVATORS = [4.3]
+/** 로비 현황판 (엘리베이터 오른쪽 벽) 앞에 서는 자리 */
+const BOARD_SPOT = { x: 10.0, z: -8.3 }
 /** 정문 유리문 구간 */
 const ENTRY = { x0: -9, x1: -3 }
 /** 로비 안 캐릭터 크기 (방에 맞춰 마을보다 조금 작게) */
 export const PEOPLE_SCALE = 0.8
 
-export type LobbyNear = 'elevator' | 'exit' | 'desk' | null
-export type LobbyAction = 'board' | 'exit' | 'desk'
+export type LobbyNear = 'elevator' | 'exit' | 'desk' | 'status' | null
+export type LobbyAction = 'board' | 'exit' | 'desk' | 'status'
 
 /** 내 캐릭터 상태 (매 프레임 바뀌므로 store 밖) */
 const me = {
@@ -56,20 +57,6 @@ const lobbyLift = { force: null as null | 0 | 1, locked: false }
 /** 입주 전이면 엘리베이터 문이 열리지 않는다 */
 export function setLobbyLiftLocked(v: boolean) {
   lobbyLift.locked = v
-}
-/** 같은 로비에 있는 다른 입주민 (엘리베이터 문 열림 판정용, PresencePeers 가 채운다) */
-const lobbyPeers: React.MutableRefObject<Map<string, PresencePeer> | null> = { current: null }
-/** 내 위치·방향 (실시간 방에 보낸다) */
-const lobbyMe = {
-  get x() {
-    return me.pos.x
-  },
-  get z() {
-    return me.pos.z
-  },
-  get yaw() {
-    return me.yaw
-  },
 }
 
 /** 정문으로 들어왔는지, 엘리베이터에서 내렸는지에 따라 시작 위치를 정한다 */
@@ -125,6 +112,11 @@ export function startBoarding(onDone: () => void) {
       window.setTimeout(onDone, 900)
     },
   }
+}
+
+/** 현황판 앞까지 걸어가서 본다 */
+export function walkToStatus() {
+  goTo(new Vector3(BOARD_SPOT.x, 0, BOARD_SPOT.z), 'status')
 }
 
 /** 안내 데스크 앞까지 걸어가서 안내원과 이야기한다 */
@@ -443,14 +435,8 @@ const BACK: Part[] = (() => {
       { p: [ex + 1.98, 1.6, -9.95], s: [0.34, 0.7, 0.08], c: STEEL, rad: 0.04 },
     )
   }
-  // 층 안내판
-  parts.push({ p: [10.15, 2.75, -9.94], s: [1.3, 2.0, 0.1], c: '#474b53', rad: 0.05 })
-  for (let i = 0; i < 6; i++) {
-    parts.push(
-      { k: 'box', p: [10.3, 3.45 - i * 0.28, -9.88], s: [0.75, 0.08, 0.02], c: '#d8dde3' },
-      { k: 'box', p: [9.75, 3.45 - i * 0.28, -9.88], s: [0.12, 0.12, 0.02], c: '#f2c230' },
-    )
-  }
+  // 로비 현황판 테 (화면은 StatusBoard 가 그린다)
+  parts.push({ p: [BOARD_SPOT.x, 2.8, -9.94], s: [1.75, 2.3, 0.1], c: '#3a3d44', rad: 0.05 })
   // 소화기
   parts.push(
     { k: 'cyl', p: [11.05, 0.5, -9.7], s: [0.34, 0.8, 0.34], c: '#d8443a' },
@@ -611,6 +597,7 @@ const LIFT_Z = -10
 
 function nearOf(p: Vector3): LobbyNear {
   if (p.x < -6.2 && p.z > -9 && p.z < -3.2) return 'desk'
+  if (p.z < -7.4 && Math.abs(p.x - BOARD_SPOT.x) < 1.3) return 'status'
   if (p.z < -7.6 && ELEVATORS.some((ex) => Math.abs(p.x - ex) < 1.5)) return 'elevator'
   if (p.z > 8.7 && p.x > ENTRY.x0 && p.x < ENTRY.x1) return 'exit'
   return null
@@ -635,16 +622,82 @@ export { swingLimbs }
 
 export const glassMaterial = new MeshLambertMaterial({ color: '#cfeaf7', transparent: true, opacity: 0.3, depthWrite: false })
 
-/** 엘리베이터 문 열림: 연출 중이면 그대로, 입주 전이면 닫힘, 아니면 나나 다른 입주민이 앞에 오면 */
+/** 엘리베이터 문 열림: 연출 중이면 그대로, 입주 전이면 닫힘, 아니면 내가 앞에 오면 */
 function liftWant(ex: number) {
   return () => {
     if (lobbyLift.force !== null) return lobbyLift.force
     if (lobbyLift.locked) return 0
     const near = (p: { x: number; z: number }) => Math.abs(p.x - ex) < 1.8 && p.z < -6.6
-    if (near(me.pos)) return 1
-    if (lobbyPeers.current) for (const p of lobbyPeers.current.values()) if (near(p)) return 1
-    return 0
+    return near(me.pos) ? 1 : 0
   }
+}
+
+/** 로비 현황판 화면: 사람 많은 층 다섯 곳 (입주민 수 막대 + 오늘 소식) */
+function boardTexture(board: LobbyBoard | null | undefined, label: (floor: number) => string) {
+  const W = 360
+  const Hh = 470
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = Hh
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#1d2026'
+  ctx.fillRect(0, 0, W, Hh)
+  ctx.fillStyle = '#ffb347'
+  ctx.font = 'bold 34px Pretendard, "Apple SD Gothic Neo", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('층 현황판', W / 2, 52)
+  ctx.fillStyle = '#3a3f49'
+  ctx.fillRect(24, 70, W - 48, 3)
+  const rows = board?.floors.slice(0, 5) ?? []
+  const max = Math.max(1, ...rows.map((r) => r.residents))
+  ctx.textAlign = 'left'
+  rows.forEach((r, i) => {
+    const y = 118 + i * 62
+    ctx.fillStyle = '#f4efe6'
+    ctx.font = 'bold 28px Pretendard, sans-serif'
+    ctx.fillText(label(r.floor), 24, y)
+    ctx.fillStyle = '#5fb3f0'
+    ctx.fillRect(130, y - 22, Math.max(8, (130 * r.residents) / max), 22)
+    ctx.fillStyle = '#c9d2dc'
+    ctx.font = '22px Pretendard, sans-serif'
+    ctx.textAlign = 'right'
+    ctx.fillText(`${r.residents}명`, W - 24, y)
+    ctx.textAlign = 'left'
+    if (r.news) {
+      ctx.fillStyle = '#ffb347'
+      ctx.beginPath()
+      ctx.arc(116, y - 11, 6, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  })
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#9aa3ad'
+  ctx.font = '22px Pretendard, sans-serif'
+  ctx.fillText(board ? (rows.length ? `총 ${board.total}명 입주 · ● 오늘 소식` : '아직 입주민이 없어요') : '불러오는 중…', W / 2, Hh - 26)
+  const tex = new CanvasTexture(c)
+  tex.colorSpace = SRGBColorSpace
+  tex.anisotropy = 4
+  return tex
+}
+
+function StatusBoard({ building, board, onClick }: { building: BuildingId; board?: LobbyBoard | null; onClick: (e: ThreeEvent<MouseEvent>) => void }) {
+  const tex = useMemo(() => {
+    const b = getBuilding(building)
+    return boardTexture(board, (f) => (f > b.maxFloor ? '옥상' : `${f}층`))
+  }, [board, building])
+  return (
+    <>
+      <mesh position={[BOARD_SPOT.x, 2.8, -9.88]} onClick={onClick}>
+        <planeGeometry args={[1.55, 2.1]} />
+        <meshBasicMaterial map={tex} toneMapped={false} />
+      </mesh>
+      <Html position={[BOARD_SPOT.x, 4.3, -9.8]} center zIndexRange={[11, 0]}>
+        <button className="board-tag" onClick={() => walkToStatus()}>
+          층 현황판
+        </button>
+      </Html>
+    </>
+  )
 }
 
 /** 사람 한 명 (서 있기 / 앉기) */
@@ -758,7 +811,8 @@ function Me({ nickname, onNear, onAction }: { nickname: string; onNear: (n: Lobb
       const a = me.then
       me.then = null
       if (a === 'desk' && near === 'desk') me.face = -Math.PI / 2 // 안내원 쪽을 본다
-      if ((a === 'board' && near === 'elevator') || (a === 'exit' && near === 'exit') || (a === 'desk' && near === 'desk')) onAction(a)
+      if (a === 'status' && near === 'status') me.face = Math.PI // 현황판 쪽을 본다
+      if ((a === 'board' && near === 'elevator') || (a === 'exit' && near === 'exit') || (a === 'desk' && near === 'desk') || (a === 'status' && near === 'status')) onAction(a)
     }
   })
 
@@ -819,6 +873,7 @@ export function LobbyScene({
   onNear,
   onAction,
   deskBubble,
+  board,
 }: {
   building: BuildingId
   nickname: string
@@ -826,8 +881,9 @@ export function LobbyScene({
   onAction: (a: LobbyAction) => void
   /** 안내원 머리 위 말풍선 (입주 전 안내). 누르면 데스크로 걸어간다 */
   deskBubble?: string | null
+  /** 로비 현황판 숫자 (앱 서버에서 읽는다). 없으면 '불러오는 중' */
+  board?: LobbyBoard | null
 }) {
-  const lobbyOptions = useMemo(() => ({ building }), [building])
   const walkTo = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta, roomGesture)) return // 화면 드래그·핀치는 이동 아님
     e.stopPropagation()
@@ -841,6 +897,11 @@ export function LobbyScene({
     goTo(to, nearOf(to) === 'exit' ? 'exit' : null)
   }
   const wants = useMemo(() => Object.fromEntries(ELEVATORS.map((ex) => [ex, liftWant(ex)])), [])
+  const toStatus = (e: ThreeEvent<MouseEvent>) => {
+    if (clickBlocked(e.delta, roomGesture)) return
+    e.stopPropagation()
+    walkToStatus()
+  }
   const toDesk = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta, roomGesture)) return
     e.stopPropagation()
@@ -921,7 +982,7 @@ export function LobbyScene({
           </button>
         </Html>
       )}
-      <PresencePeers room="lobby" options={lobbyOptions} active me={lobbyMe} scale={PEOPLE_SCALE} speed={4.6} peersRef={lobbyPeers} />
+      <StatusBoard building={building} board={board} onClick={toStatus} />
       {/* NPC 는 안내 데스크 직원 한 명만. 나머지 사람은 실제 입주민(실시간) */}
       <Me nickname={nickname} onNear={onNear} onAction={onAction} />
       <MoveFeedback target={lobbyTarget} pos={me.pos} y={ROOM_Y} />

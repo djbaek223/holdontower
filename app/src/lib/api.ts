@@ -109,6 +109,9 @@ export type ChannelHandlers = {
   onReady: () => void
 }
 
+/** 로비 현황판: 층별 입주민 수와 최근 24시간 소식 수 (많은 순). 개인 정보 없이 숫자만 */
+export type LobbyBoard = { total: number; floors: { floor: number; residents: number; news: number }[] }
+
 export interface Api {
   mode: 'supabase' | 'local'
   getSession(): Promise<Session | null>
@@ -123,6 +126,8 @@ export interface Api {
   enterWithPrice(building: BuildingId, price: number): Promise<Residency>
   moveFloor(building: BuildingId, floor: number): Promise<Residency>
   recordMetric(kind: 'first_arrival' | 'crisis', value: number): Promise<void>
+  /** 로비 현황판 */
+  lobbyBoard(building: BuildingId): Promise<LobbyBoard>
   // 3단계: 층 소식
   listNews(building: BuildingId): Promise<NewsPost[]>
   postNews(building: BuildingId, body: string, sourceUrl: string): Promise<void>
@@ -225,6 +230,9 @@ function supabaseApi(client: SupabaseClient): Api {
     },
     async recordMetric(kind, value) {
       await client.from('metrics').insert({ kind, value })
+    },
+    async lobbyBoard(building) {
+      return rpc<LobbyBoard>('lobby_board', { p_building: building })
     },
     async listNews(building) {
       return rpc<NewsPost[]>('list_floor_news', { p_building: building })
@@ -411,6 +419,16 @@ function localApi(): Api {
     },
     async recordMetric(kind, value) {
       console.info(`[metric] ${kind} = ${value}`)
+    },
+    async lobbyBoard(building) {
+      const { db } = me()
+      const day = Date.now() - 24 * 3600_000
+      const m = new Map<number, { floor: number; residents: number; news: number }>()
+      const at = (floor: number) => m.get(floor) ?? m.set(floor, { floor, residents: 0, news: 0 }).get(floor)!
+      for (const [key, r] of Object.entries(db.residencies)) if (key.endsWith(`:${building}`)) at(r.floor).residents++
+      for (const p of db.posts ?? []) if (p.building === building && !p.hidden && Date.parse(p.created_at) > day) at(p.floor).news++
+      const floors = [...m.values()].sort((a, b) => b.residents - a.residents || b.news - a.news || a.floor - b.floor)
+      return { total: floors.reduce((n, f) => n + f.residents, 0), floors }
     },
     async listNews(building) {
       const { db, uid } = me()
