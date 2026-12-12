@@ -11,7 +11,8 @@ import { PresencePeers } from './PresencePeers'
 import { RoomCamera, type RoomView } from './RoomCamera'
 import { clickBlocked, roomGesture } from './touchGesture'
 import type { PresencePeer } from '../lib/presence'
-import type { BuildingConfig } from '../config/buildings'
+import { getBuilding, type BuildingConfig } from '../config/buildings'
+import { multiColorTextTexture, textTexture } from './textTexture'
 
 type BuildingId = BuildingConfig['id']
 
@@ -277,11 +278,7 @@ const WALLS: Part[] = (() => {
     // 조명 3개
     ...[-7.2, -6, -4.8].map((z): Part => ({ k: 'cyl', p: [-12.55, H - 0.45, z], s: [0.26, 0.2, 0.26], c: '#5b5249' })),
   )
-  // 로고: 높이가 다른 금색 막대 (빌딩·차트 모양)
-  ;[0.7, 1.05, 1.5, 1.15, 0.85].forEach((h, i) => {
-    parts.push({ k: 'box', p: [-12.62, 2.35 + h / 2, -6.96 + i * 0.48], s: [0.1, h, 0.36], c: '#d39b45' })
-  })
-  parts.push({ k: 'box', p: [-12.62, 2.28, -6], s: [0.1, 0.08, 2.6], c: '#d39b45' })
+  // 로고판 안의 회사 간판은 빌딩마다 달라서 LobbyScene 의 CompanySign 이 그린다
 
   // 액자 + 커피 수납장 + 정수기 + 큰 화분
   parts.push(
@@ -731,6 +728,33 @@ const lobbyBaseZoom = (w: number, h: number, portrait: boolean) => (portrait ? M
 
 const LOW_POWER = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768)
 
+/**
+ * 안내 데스크 뒤 로고판(나무 테) 안의 회사 간판. 회사 로고 도형은 그리지 않고 이름 글씨만 쓴다.
+ * 삼성전자 = 파란 판에 흰 "삼성전자" / SK하이닉스 = 흰 판에 "SK"(빨강)·"hynix"(주황). 조명 영향 없이 선명하게.
+ */
+function CompanySign({ building }: { building: BuildingId }) {
+  const tex = useMemo(
+    () =>
+      building === 'skhynix'
+        ? multiColorTextTexture(
+            [
+              { text: 'SK', color: '#e8253d' },
+              { text: 'hynix', color: '#f47a20' },
+            ],
+            { size: 150, width: 800, height: 360, bg: '#fdfdfe' },
+          )
+        : textTexture(getBuilding(building).name, { size: 150, width: 800, height: 360, bg: '#1e4fd6' }),
+    [building],
+  )
+  // 로고판의 뒤 조명 판(x -12.69) 바로 앞에, 조금 작게 붙여 가장자리로 빛이 새어 나오는 뒷조명 간판처럼. 판은 +x 쪽(방 안)을 본다
+  return (
+    <mesh position={[-12.64, 3.1, -6]} rotation={[0, Math.PI / 2, 0]}>
+      <planeGeometry args={[3.15, 2.05]} />
+      <meshBasicMaterial map={tex} toneMapped={false} />
+    </mesh>
+  )
+}
+
 export function LobbyScene({
   building,
   nickname,
@@ -801,6 +825,7 @@ export function LobbyScene({
         <meshBasicMaterial map={outsideTexture()} />
       </mesh>
       <Prop id="lobby:desk" parts={DESK} glow={DESK_GLOW} />
+      <CompanySign building={building} />
       <Prop id="lobby:back" parts={BACK} glow={BACK_GLOW} />
       <Prop id="lobby:lounge" parts={LOUNGE} />
       <Prop id="lobby:entrance" parts={ENTRANCE} glow={ENTRANCE_GLOW} />
