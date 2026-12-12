@@ -37,3 +37,15 @@ Blender, AI 이미지→3D 도구 등으로 만든 모델로 바꾸려면 **같�
 - **메시 1개**로 합쳐서 만든다. 앱이 첫 번째 메시만 가져와 여러 곳에 인스턴싱으로 그린다 (드로우콜 1개).
 - `lamp.glb`는 가로등 팔이 **+Z** 방향을 향하게 만든다 (앱이 도로 쪽으로 돌려 놓는다).
 - 크기 기준: 나무 키 약 4.5, 가로등 높이 약 4.7, 화분 폭 약 1.8.
+
+## samsung_office.glb (Blender 로 만든 삼성전자 사옥)
+
+`tools/blender/samsung_office.py` 가 bpy(Blender 5.3 파이썬 모듈)로 만든다. 모양·크기는 게임 속 삼성전자와 같고(바닥 10×10, 정문 +Z),
+조명·그림자·간접광을 2048px 텍스처 한 장에 구워 넣었다. 유리·간판은 게임 텍스처(`tools/blender/tex/`)를 그대로 쓴다.
+게임은 이 모델을 조명 없이(MeshBasic) 그대로 보여 주고, 파일이 없거나 로딩 중이면 코드로 만든 모델을 보여 준다.
+
+```bash
+pip install bpy==5.3.1          # 파이썬 3.13, 가상환경 권장
+python tools/blender/samsung_office.py --out public/models/samsung_office.glb --size 2048 --samples 64
+```
+(4코어 CPU 기준 약 5분)
