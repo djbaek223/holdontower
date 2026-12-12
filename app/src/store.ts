@@ -63,19 +63,19 @@ interface AppState {
   /** 입구 근처에 있는 빌딩 (입장 버튼 표시) */
   nearBuilding: BuildingId | null
   setNearBuilding: (id: BuildingId | null) => void
-  /** 입장한 빌딩 (엘리베이터 화면) */
+  /** 입장한 빌딩 */
   insideBuilding: BuildingId | null
-  /** 로비에서 엘리베이터에 탔는지 (false면 1층 로비) */
-  inElevator: boolean
   /** 로비에 어디로 들어왔는지 (시작 위치) */
   lobbyFrom: 'entrance' | 'elevator'
-  /** 엘리베이터에서 내린 층 (층 화면). null이면 엘리베이터 안 */
+  /** 엘리베이터로 올라간 층 (층 라운지). null이면 1층 로비 */
   atFloor: number | null
+  /** 엘리베이터를 타고 내릴 때 화면을 잠깐 어둡게 덮는다 */
+  fading: boolean
   enter: (id: BuildingId) => void
-  boardElevator: () => void
+  /** 로비에서 엘리베이터를 타고 그 층 라운지 엘리베이터 앞으로 */
+  rideTo: (floor: number) => void
+  /** 층에서 엘리베이터를 타고 1층 로비 엘리베이터 앞으로 */
   toLobby: () => void
-  arrive: (floor: number) => void
-  backToElevator: () => void
   exit: () => void
   fps: number
   setFps: (n: number) => void
@@ -93,6 +93,15 @@ interface AppState {
   setCameraFree: (v: boolean) => void
 }
 
+/** 화면을 어둡게 덮은 뒤 장면을 바꾸고 다시 밝힌다 (엘리베이터 이동) */
+function travel(set: (p: Partial<AppState>) => void, next: Partial<AppState>) {
+  set({ fading: true })
+  window.setTimeout(() => {
+    set(next)
+    window.setTimeout(() => set({ fading: false }), 120)
+  }, 380)
+}
+
 export const useApp = create<AppState>((set) => ({
   authReady: false,
   session: null,
@@ -108,18 +117,16 @@ export const useApp = create<AppState>((set) => ({
   nearBuilding: null,
   setNearBuilding: (id) => set((s) => (s.nearBuilding === id ? s : { nearBuilding: id })),
   insideBuilding: null,
-  inElevator: false,
   lobbyFrom: 'entrance',
   atFloor: null,
+  fading: false,
   enter: (id) => {
     player.target = null
-    set({ insideBuilding: id, inElevator: false, lobbyFrom: 'entrance', atFloor: null, selected: null })
+    set({ insideBuilding: id, lobbyFrom: 'entrance', atFloor: null, selected: null, fading: false })
   },
-  boardElevator: () => set({ inElevator: true, atFloor: null }),
-  toLobby: () => set({ inElevator: false, lobbyFrom: 'elevator', atFloor: null }),
-  arrive: (floor) => set({ atFloor: floor }),
-  backToElevator: () => set({ atFloor: null }),
-  exit: () => set({ insideBuilding: null, inElevator: false, atFloor: null }),
+  rideTo: (floor) => travel(set, { atFloor: floor }),
+  toLobby: () => travel(set, { atFloor: null, lobbyFrom: 'elevator' }),
+  exit: () => set({ insideBuilding: null, atFloor: null, fading: false }),
   fps: 0,
   setFps: (n) => set({ fps: n }),
   status: { restricted_until: null, is_admin: false, blocked: [] },

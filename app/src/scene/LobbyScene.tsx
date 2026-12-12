@@ -1,9 +1,10 @@
 import { useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import { Html } from '@react-three/drei'
 import { CanvasTexture, Group, MeshLambertMaterial, NearestFilter, Object3D, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
 import { Prop, hash, type Part } from './lowpoly'
 import { Character, useMyLook, type Look, swingLimbs } from './Player'
-import { voxelPlant } from './ElevatorScene'
+import { voxelPlant } from './voxel'
 import { player } from '../store'
 import { makeNav, type Rect } from './nav'
 import { MoveFeedback, ROOM_Y, showInvalidDestination } from './MoveFeedback'
@@ -13,6 +14,7 @@ import { clickBlocked, roomGesture } from './touchGesture'
 import type { PresencePeer } from '../lib/presence'
 import { getBuilding, type BuildingConfig } from '../config/buildings'
 import { multiColorTextTexture, textTexture } from './textTexture'
+import { CAR_STAND_Z, Lift, wallAround } from './Lift'
 
 type BuildingId = BuildingConfig['id']
 
@@ -32,8 +34,8 @@ const ENTRY = { x0: -9, x1: -3 }
 /** 로비 안 캐릭터 크기 (방에 맞춰 마을보다 조금 작게) */
 export const PEOPLE_SCALE = 0.8
 
-export type LobbyNear = 'elevator' | 'exit' | null
-export type LobbyAction = 'board' | 'exit'
+export type LobbyNear = 'elevator' | 'exit' | 'desk' | null
+export type LobbyAction = 'board' | 'exit' | 'desk'
 
 /** 내 캐릭터 상태 (매 프레임 바뀌므로 store 밖) */
 const me = {
@@ -44,6 +46,16 @@ const me = {
   path: [] as Vector3[],
   /** 목표에 닿으면 할 일 */
   then: null as LobbyAction | null,
+  /** 정해진 길로 걷는 연출 (엘리베이터 타고 내리기). 충돌·입력 무시 */
+  script: null as { pts: Vector3[]; done?: () => void } | null,
+  /** 멈춰 있을 때 돌아볼 방향 */
+  face: null as number | null,
+}
+/** 엘리베이터 문: force 가 있으면 그대로, 없으면 사람이 앞에 오면 연다. locked 면 (입주 전) 열지 않는다 */
+const lobbyLift = { force: null as null | 0 | 1, locked: false }
+/** 입주 전이면 엘리베이터 문이 열리지 않는다 */
+export function setLobbyLiftLocked(v: boolean) {
+  lobbyLift.locked = v
 }
 /** 같은 로비에 있는 다른 입주민 (엘리베이터 문 열림 판정용, PresencePeers 가 채운다) */
 const lobbyPeers: React.MutableRefObject<Map<string, PresencePeer> | null> = { current: null }
@@ -65,9 +77,26 @@ export function spawnLobby(from: 'entrance' | 'elevator') {
   // 같은 곳으로 들어온 다른 입주민과 겹치지 않게 시작 위치를 조금씩 흩는다
   const jx = (Math.random() - 0.5) * 3
   const jz = (Math.random() - 0.5) * 1.2
+  me.script = null
+  me.face = null
+  lobbyLift.force = null
   if (from === 'elevator') {
-    me.pos.set(ELEVATORS[0] + jx * 0.4, 0, -7.7)
+    // 엘리베이터 칸 안에서 시작해 문이 열린 채로 걸어 나온다
+    const x = ELEVATORS[0] + jx * 0.15
+    me.pos.set(x, 0, LIFT_Z + CAR_STAND_Z)
     me.yaw = 0
+    lobbyLift.force = 1
+    me.script = {
+      pts: [new Vector3(x, 0, -8.2 + jz * 0.5)],
+      done: () => {
+        lobbyLift.force = null
+      },
+    }
+    me.target = null
+    me.path = []
+    me.then = null
+    view.free = null
+    return
   } else {
     me.pos.set(-4.9 + jx, 0, 6.6 + jz)
     me.yaw = Math.PI
@@ -77,6 +106,29 @@ export function spawnLobby(from: 'entrance' | 'elevator') {
   me.path = []
   me.then = null
   view.free = null // 들어올 때는 다시 캐릭터를 따라간다
+}
+
+/** 엘리베이터에 타는 연출: 문이 열린 채 칸 안으로 걸어 들어가 돌아서고, 문이 닫히면 onDone */
+export function startBoarding(onDone: () => void) {
+  if (me.script) return
+  const ex = ELEVATORS.reduce((a, b) => (Math.abs(b - me.pos.x) < Math.abs(a - me.pos.x) ? b : a))
+  me.target = null
+  me.path = []
+  me.then = null
+  lobbyLift.force = 1
+  me.script = {
+    pts: [new Vector3(ex, 0, -8.6), new Vector3(ex, 0, LIFT_Z + CAR_STAND_Z)],
+    done: () => {
+      me.face = 0 // 문 쪽으로 돌아선다
+      lobbyLift.force = 0
+      window.setTimeout(onDone, 1000)
+    },
+  }
+}
+
+/** 안내 데스크 앞까지 걸어가서 안내원과 이야기한다 */
+export function walkToDesk() {
+  goTo(new Vector3(DESK_SPOT.x, 0, DESK_SPOT.z), 'desk')
 }
 
 /** 가까운 엘리베이터 앞까지 걸어가서 탄다 */
@@ -231,20 +283,6 @@ function outsideTexture() {
 
 // ---------------------------------------------------------------- 벽
 
-/** 엘리베이터 칸 (문 안쪽 공간) 크기 */
-const CAR = { w: 2.5, h: 3.5, d: 1.7 }
-
-/** 뒤 벽(x -13.3 ~ 13.6)을 엘리베이터 개구부만 빼고 나눠 만든다 */
-function wallAround(holes: number[], make: (x0: number, x1: number) => Part, x1 = 13.6, x0 = -13.3): Part[] {
-  const out: Part[] = []
-  let x = x0
-  for (const ex of [...holes].sort((a, b) => a - b)) {
-    out.push(make(x, ex - CAR.w / 2))
-    x = ex + CAR.w / 2
-  }
-  out.push(make(x, x1))
-  return out
-}
 
 const WALLS: Part[] = (() => {
   const parts: Part[] = [
@@ -254,10 +292,10 @@ const WALLS: Part[] = (() => {
     { k: 'box', p: [-12.97, 0.16, 0.1], s: [0.08, 0.32, 20], c: SKIRT },
     // 오른쪽 안벽 (z = -10)
     // 엘리베이터 자리는 뚫어 둔다 (문이 열리면 안이 보이게)
-    ...wallAround(ELEVATORS, (x0, x1) => ({ k: 'box', p: [(x0 + x1) / 2, H / 2, -10.3], s: [x1 - x0, H, 0.6], c: CREAM })),
-    ...ELEVATORS.map((ex): Part => ({ k: 'box', p: [ex, (CAR.h + H) / 2, -10.3], s: [CAR.w, H - CAR.h, 0.6], c: CREAM })),
+    ...wallAround(ELEVATORS, (x0, x1) => ({ k: 'box', p: [(x0 + x1) / 2, H / 2, -10.3], s: [x1 - x0, H, 0.6], c: CREAM }), -13.3, 13.6),
+    ...ELEVATORS.map((ex): Part => ({ k: 'box', p: [ex, (3.5 + H) / 2, -10.3], s: [2.5, H - 3.5, 0.6], c: CREAM })),
     { p: [0.1, H + 0.18, -10.25], s: [27.4, 0.36, 0.95], c: TRIM, rad: 0.08 },
-    ...wallAround(ELEVATORS, (x0, x1) => ({ k: 'box', p: [(x0 + x1) / 2, 0.16, -9.97], s: [x1 - x0, 0.32, 0.08], c: SKIRT }), 13.15),
+    ...wallAround(ELEVATORS, (x0, x1) => ({ k: 'box', p: [(x0 + x1) / 2, 0.16, -9.97], s: [x1 - x0, 0.32, 0.08], c: SKIRT }), -13.3, 13.15),
     // 모서리·벽 끝 기둥
     { p: [-13.2, H / 2 + 0.12, -10.2], s: [1.1, H + 0.6, 1.1], c: STONE, rad: 0.12 },
     { p: [-13.25, H / 2 + 0.12, 10.25], s: [0.95, H + 0.6, 0.95], c: STONE, rad: 0.12 },
@@ -357,36 +395,6 @@ const DESK_GLOW: Part[] = [{ k: 'box', p: [-9.61, 1.64, -6.5], s: [0.02, 0.5, 0.
 
 // ---------------------------------------------------------------- 엘리베이터 벽 (z = -10)
 
-/** 엘리베이터 칸 안: 바닥·벽 패널·손잡이·거울·버튼판 */
-function carParts(ex: number): Part[] {
-  const z0 = -10.0
-  const zb = z0 - 0.6 - CAR.d // 안쪽 뒷벽
-  const zc = (z0 + zb) / 2
-  const depth = z0 - zb
-  const hw = CAR.w / 2
-  const PANEL = '#d9c3a0'
-  const out: Part[] = [
-    // 바닥 (어두운 돌) + 문턱
-    { k: 'box', p: [ex, 0.03, zc], s: [CAR.w, 0.06, depth], c: '#6b6460' },
-    { k: 'box', p: [ex, 0.065, zc - 0.2], s: [CAR.w - 0.5, 0.01, depth - 0.9], c: '#7a726c' },
-    // 뒷벽·옆벽·천장
-    { k: 'box', p: [ex, CAR.h / 2, zb - 0.05], s: [CAR.w + 0.2, CAR.h, 0.1], c: PANEL },
-    { k: 'box', p: [ex - hw - 0.05, CAR.h / 2, zc], s: [0.1, CAR.h, depth], c: '#cdb48e' },
-    { k: 'box', p: [ex + hw + 0.05, CAR.h / 2, zc], s: [0.1, CAR.h, depth], c: '#cdb48e' },
-    { k: 'box', p: [ex, CAR.h + 0.05, zc], s: [CAR.w + 0.2, 0.1, depth], c: '#e9e4dc' },
-    // 뒷벽 거울 + 손잡이
-    { k: 'box', p: [ex, 2.05, zb + 0.01], s: [1.6, 1.7, 0.02], c: '#bcd3dc' },
-    { k: 'box', p: [ex, 1.0, zb + 0.12], s: [CAR.w - 0.3, 0.06, 0.06], c: STEEL },
-    { k: 'box', p: [ex - hw + 0.12, 1.0, zc - 0.3], s: [0.06, 0.06, depth - 1.2], c: STEEL },
-    { k: 'box', p: [ex + hw - 0.12, 1.0, zc - 0.3], s: [0.06, 0.06, depth - 1.2], c: STEEL },
-    // 옆벽 세로 줄눈
-    { k: 'box', p: [ex - hw + 0.01, CAR.h / 2, zc - 0.4], s: [0.02, CAR.h - 0.2, 0.03], c: '#b89d78' },
-    { k: 'box', p: [ex + hw - 0.01, CAR.h / 2, zc - 0.4], s: [0.02, CAR.h - 0.2, 0.03], c: '#b89d78' },
-    // 버튼판 (오른쪽 벽 앞쪽)
-    { k: 'box', p: [ex + hw - 0.02, 1.45, z0 - 0.95], s: [0.04, 0.9, 0.36], c: STEEL_D },
-  ]
-  return out
-}
 
 const BACK: Part[] = (() => {
   const parts: Part[] = []
@@ -432,7 +440,6 @@ const BACK: Part[] = (() => {
       { p: [ex, 4.55, -9.92], s: [1.2, 0.82, 0.14], c: '#24262b', rad: 0.06 },
       // 호출 버튼 판
       { p: [ex + 1.98, 1.6, -9.95], s: [0.34, 0.7, 0.08], c: STEEL, rad: 0.04 },
-      ...carParts(ex),
     )
   }
   // 층 안내판
@@ -476,9 +483,6 @@ const BACK_GLOW: Part[] = [
   ...ELEVATORS.flatMap((ex): Part[] => [
     { k: 'sphere', p: [ex + 1.98, 1.74, -9.9], s: [0.14, 0.14, 0.05], c: '#ffb02e' },
     { k: 'sphere', p: [ex + 1.98, 1.46, -9.9], s: [0.14, 0.14, 0.05], c: '#ffe2a8' },
-    // 엘리베이터 칸 천장 조명 + 버튼
-    { k: 'box', p: [ex, CAR.h - 0.01, -10.6 - CAR.d / 2], s: [CAR.w - 0.6, 0.02, CAR.d - 0.6], c: '#fff6e2' },
-    ...[0, 1, 2].map((i): Part => ({ k: 'box', p: [ex + CAR.w / 2 - 0.05, 1.7 - i * 0.22, -10.95], s: [0.02, 0.1, 0.1], c: '#ffd27a' })),
   ]),
 ]
 
@@ -599,7 +603,13 @@ const BOUNDS = { x0: ROOM.x0 + 0.5, x1: ROOM.x1 - 0.2, z0: ROOM.z0 + 0.65, z1: R
 const nav = makeNav(BLOCKS, BOUNDS, RADIUS)
 const resolve = nav.resolve
 
+/** 안내 데스크 앞에 서는 자리 */
+const DESK_SPOT = { x: -6.9, z: -6 }
+/** 엘리베이터 벽 앞면 z */
+const LIFT_Z = -10
+
 function nearOf(p: Vector3): LobbyNear {
+  if (p.x < -6.2 && p.z > -9 && p.z < -3.2) return 'desk'
   if (p.z < -7.6 && ELEVATORS.some((ex) => Math.abs(p.x - ex) < 1.5)) return 'elevator'
   if (p.z > 8.7 && p.x > ENTRY.x0 && p.x < ENTRY.x1) return 'exit'
   return null
@@ -609,6 +619,7 @@ function nearOf(p: Vector3): LobbyNear {
 const lobbyTarget = () => (me.path.length ? me.path[me.path.length - 1] : me.target)
 
 function goTo(to: Vector3, then: LobbyAction | null) {
+  if (me.script) return // 엘리베이터 연출 중에는 움직이지 않는다
   resolve(to)
   me.path = nav.findPath(me.pos, to)
   me.target = me.path.shift() ?? null
@@ -623,46 +634,16 @@ export { swingLimbs }
 
 export const glassMaterial = new MeshLambertMaterial({ color: '#cfeaf7', transparent: true, opacity: 0.3, depthWrite: false })
 
-/** 문짝은 벽 두께 안쪽에 둔다: 열리면 양옆 벽 속으로 들어가 사라진다 */
-const DOOR_Z = -10.2
-
-/** 엘리베이터 문: 사람이 앞에 오면 양쪽으로 열린다 */
-function ElevatorDoors({ ex, onClick }: { ex: number; onClick: (e: ThreeEvent<MouseEvent>) => void }) {
-  const left = useRef<Group>(null)
-  const right = useRef<Group>(null)
-  const open = useRef(0)
-  const leaf = useMemo<Part[]>(
-    () => [
-      { k: 'box', p: [0, 1.72, 0], s: [1.2, 3.44, 0.08], c: '#cfd3d8' },
-      { k: 'box', p: [0, 1.72, 0.045], s: [1.0, 3.2, 0.01], c: '#c3c8ce' },
-    ],
-    [],
-  )
-  useFrame((_, dt) => {
+/** 엘리베이터 문 열림: 연출 중이면 그대로, 입주 전이면 닫힘, 아니면 나나 다른 입주민이 앞에 오면 */
+function liftWant(ex: number) {
+  return () => {
+    if (lobbyLift.force !== null) return lobbyLift.force
+    if (lobbyLift.locked) return 0
     const near = (p: { x: number; z: number }) => Math.abs(p.x - ex) < 1.8 && p.z < -6.6
-    let want = near(me.pos) ? 1 : 0
-    // 다른 입주민이 엘리베이터 앞에 와도 열린다
-    if (!want && lobbyPeers.current) for (const p of lobbyPeers.current.values()) if (near(p)) want = 1
-    open.current += (want - open.current) * Math.min(1, dt * 4)
-    const o = open.current * 1.12
-    if (left.current) left.current.position.x = ex - 0.61 - o
-    if (right.current) right.current.position.x = ex + 0.61 + o
-  })
-  return (
-    <group onClick={onClick}>
-      <group ref={left} position={[ex - 0.61, 0, DOOR_Z]}>
-        <Prop id="lobby:leaf" parts={leaf} shadow={false} />
-      </group>
-      <group ref={right} position={[ex + 0.61, 0, DOOR_Z]}>
-        <Prop id="lobby:leaf" parts={leaf} shadow={false} />
-      </group>
-      {/* 층 표시등: 주황 픽셀 글씨 */}
-      <mesh position={[ex, 4.55, -9.84]}>
-        <planeGeometry args={[1.0, 0.58]} />
-        <meshBasicMaterial map={indicatorTexture()} />
-      </mesh>
-    </group>
-  )
+    if (near(me.pos)) return 1
+    if (lobbyPeers.current) for (const p of lobbyPeers.current.values()) if (near(p)) return 1
+    return 0
+  }
 }
 
 /** 사람 한 명 (서 있기 / 앉기) */
@@ -708,7 +689,26 @@ function Me({ nickname, onNear, onAction }: { nickname: string; onNear: (n: Lobb
     before.copy(pos)
     let moving = false
     const { x: kx, z: kz } = player.keys
-    if (kx || kz) {
+    const sc = me.script
+    if (sc) {
+      // 엘리베이터 타고 내리는 연출: 정해진 점을 따라 천천히 (벽·문 충돌 무시)
+      const to = sc.pts[0]
+      tmp.subVectors(to, pos)
+      tmp.y = 0
+      const d = tmp.length()
+      if (d < 0.05) {
+        sc.pts.shift()
+        if (!sc.pts.length) {
+          me.script = null
+          sc.done?.()
+        }
+      } else {
+        tmp.divideScalar(d)
+        pos.addScaledVector(tmp, Math.min(d, 3.2 * dt))
+        moving = true
+      }
+    } else if (kx || kz) {
+      me.face = null
       me.target = null
       me.path = []
       me.then = null
@@ -720,6 +720,7 @@ function Me({ nickname, onNear, onAction }: { nickname: string; onNear: (n: Lobb
       pos.addScaledVector(tmp, 4.6 * dt)
       moving = true
     } else if (me.target) {
+      me.face = null
       tmp.subVectors(me.target, pos)
       tmp.y = 0
       const d = tmp.length()
@@ -730,11 +731,12 @@ function Me({ nickname, onNear, onAction }: { nickname: string; onNear: (n: Lobb
         moving = true
       }
     }
-    resolve(pos)
+    if (!sc) resolve(pos)
     if (moving && me.target && pos.distanceToSquared(before) < 1e-6) {
       me.target = null // 막히면 멈춤
       me.path = []
     }
+    if (!moving && me.face !== null) me.yaw += Math.atan2(Math.sin(me.face - me.yaw), Math.cos(me.face - me.yaw)) * Math.min(1, dt * 8)
     if (moving) me.yaw += Math.atan2(Math.sin(Math.atan2(tmp.x, tmp.z) - me.yaw), Math.cos(Math.atan2(tmp.x, tmp.z) - me.yaw)) * Math.min(1, dt * 12)
 
     node.position.copy(pos)
@@ -752,7 +754,8 @@ function Me({ nickname, onNear, onAction }: { nickname: string; onNear: (n: Lobb
     if (me.then && !me.target) {
       const a = me.then
       me.then = null
-      if ((a === 'board' && near === 'elevator') || (a === 'exit' && near === 'exit')) onAction(a)
+      if (a === 'desk' && near === 'desk') me.face = -Math.PI / 2 // 안내원 쪽을 본다
+      if ((a === 'board' && near === 'elevator') || (a === 'exit' && near === 'exit') || (a === 'desk' && near === 'desk')) onAction(a)
     }
   })
 
@@ -812,11 +815,14 @@ export function LobbyScene({
   nickname,
   onNear,
   onAction,
+  deskBubble,
 }: {
   building: BuildingId
   nickname: string
   onNear: (n: LobbyNear) => void
   onAction: (a: LobbyAction) => void
+  /** 안내원 머리 위 말풍선 (입주 전 안내). 누르면 데스크로 걸어간다 */
+  deskBubble?: string | null
 }) {
   const lobbyOptions = useMemo(() => ({ building }), [building])
   const walkTo = (e: ThreeEvent<MouseEvent>) => {
@@ -830,6 +836,12 @@ export function LobbyScene({
     }
     resolve(to)
     goTo(to, nearOf(to) === 'exit' ? 'exit' : null)
+  }
+  const wants = useMemo(() => Object.fromEntries(ELEVATORS.map((ex) => [ex, liftWant(ex)])), [])
+  const toDesk = (e: ThreeEvent<MouseEvent>) => {
+    if (clickBlocked(e.delta, roomGesture)) return
+    e.stopPropagation()
+    walkToDesk()
   }
   const toElevator = (ex: number) => (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta, roomGesture)) return
@@ -876,7 +888,10 @@ export function LobbyScene({
         <planeGeometry args={[6.4, 3.6]} />
         <meshBasicMaterial map={outsideTexture()} />
       </mesh>
-      <Prop id="lobby:desk" parts={DESK} glow={DESK_GLOW} />
+      <group onClick={toDesk}>
+        <Prop id="lobby:desk" parts={DESK} glow={DESK_GLOW} />
+        <Person look={{ shirt: '#2f3f6e', hair: '#3a2418', cap: null }} p={[-11.0, 0, -6]} yaw={Math.PI / 2} />
+      </group>
       <CompanySign building={building} />
       <Prop id="lobby:back" parts={BACK} glow={BACK_GLOW} />
       <Prop id="lobby:lounge" parts={LOUNGE} />
@@ -886,10 +901,23 @@ export function LobbyScene({
         <boxGeometry args={[9.6, 3.4, 0.05]} />
       </mesh>
       {ELEVATORS.map((ex) => (
-        <ElevatorDoors key={ex} ex={ex} onClick={toElevator(ex)} />
+        <group key={ex}>
+          <Lift position={[ex, 0, LIFT_Z]} want={wants[ex]} initialOpen={lobbyLift.force === 1} onClick={toElevator(ex)} />
+          {/* 층 표시등: 1 */}
+          <mesh position={[ex, 4.55, -9.84]} onClick={toElevator(ex)}>
+            <planeGeometry args={[1.0, 0.58]} />
+            <meshBasicMaterial map={indicatorTexture()} />
+          </mesh>
+        </group>
       ))}
 
-      <Person look={{ shirt: '#2f3f6e', hair: '#3a2418', cap: null }} p={[-11.0, 0, -6]} yaw={Math.PI / 2} />
+      {deskBubble && (
+        <Html position={[-11.0, 3.1, -6]} center zIndexRange={[11, 0]}>
+          <button className="desk-bubble" onClick={walkToDesk}>
+            {deskBubble}
+          </button>
+        </Html>
+      )}
       <PresencePeers room="lobby" options={lobbyOptions} active me={lobbyMe} scale={PEOPLE_SCALE} speed={4.6} peersRef={lobbyPeers} />
       {/* NPC 는 안내 데스크 직원 한 명만. 나머지 사람은 실제 입주민(실시간) */}
       <Me nickname={nickname} onNear={onNear} onAction={onAction} />
