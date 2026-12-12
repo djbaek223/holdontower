@@ -10,11 +10,14 @@ import { Elevator } from './ui/Elevator'
 import { Lobby } from './ui/Lobby'
 import { FloorScreen } from './ui/FloorScreen'
 import { ModelViewer } from './scene/ModelViewer'
+import { Showcase } from './scene/Showcase'
 import { CrisisCard } from './ui/CrisisCard'
 import { AdminPage } from './ui/AdminPage'
 
 const VIEWER = new URLSearchParams(location.search).has('viewer')
 const ADMIN = new URLSearchParams(location.search).has('admin')
+/** ?showcase : 두 사옥을 한 장면에 담은 렌더 (빌딩 자산·참고 이미지용) */
+const SHOWCASE = new URLSearchParams(location.search).has('showcase')
 
 /** 로그인 상태와 닉네임을 확인해 store에 넣는다 */
 function useAuthBootstrap() {
@@ -65,5 +68,6 @@ function Main() {
 }
 
 export default function App() {
+  if (SHOWCASE) return <Showcase />
   return VIEWER ? <ModelViewer /> : <Main />
 }
