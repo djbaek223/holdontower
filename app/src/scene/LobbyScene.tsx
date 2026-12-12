@@ -187,10 +187,10 @@ function indicatorTexture() {
   ctx.fillStyle = '#16171a'
   ctx.fillRect(0, 0, 24, 14)
   ctx.fillStyle = '#ffa224'
-  for (let r = 0; r < 4; r++) ctx.fillRect(7 - r, 4 + r, r * 2 + 1, 1) // ▲
-  ctx.fillRect(15, 3, 2, 8) // 1
-  ctx.fillRect(14, 4, 1, 1)
-  ctx.fillRect(14, 10, 4, 1)
+  // 숫자 1 (가운데)
+  ctx.fillRect(12, 3, 2, 8)
+  ctx.fillRect(11, 4, 1, 1)
+  ctx.fillRect(10, 10, 6, 1)
   indicatorTex = new CanvasTexture(c)
   indicatorTex.magFilter = indicatorTex.minFilter = NearestFilter
   indicatorTex.colorSpace = SRGBColorSpace
@@ -231,6 +231,21 @@ function outsideTexture() {
 
 // ---------------------------------------------------------------- 벽
 
+/** 엘리베이터 칸 (문 안쪽 공간) 크기 */
+const CAR = { w: 2.5, h: 3.5, d: 1.7 }
+
+/** 뒤 벽(x -13.3 ~ 13.6)을 엘리베이터 개구부만 빼고 나눠 만든다 */
+function wallAround(holes: number[], make: (x0: number, x1: number) => Part, x1 = 13.6, x0 = -13.3): Part[] {
+  const out: Part[] = []
+  let x = x0
+  for (const ex of [...holes].sort((a, b) => a - b)) {
+    out.push(make(x, ex - CAR.w / 2))
+    x = ex + CAR.w / 2
+  }
+  out.push(make(x, x1))
+  return out
+}
+
 const WALLS: Part[] = (() => {
   const parts: Part[] = [
     // 왼쪽 안벽 (x = -13)
@@ -238,9 +253,11 @@ const WALLS: Part[] = (() => {
     { p: [-13.25, H + 0.18, 0.1], s: [0.95, 0.36, 21], c: TRIM, rad: 0.08 },
     { k: 'box', p: [-12.97, 0.16, 0.1], s: [0.08, 0.32, 20], c: SKIRT },
     // 오른쪽 안벽 (z = -10)
-    { k: 'box', p: [0.15, H / 2, -10.3], s: [26.9, H, 0.6], c: CREAM },
+    // 엘리베이터 자리는 뚫어 둔다 (문이 열리면 안이 보이게)
+    ...wallAround(ELEVATORS, (x0, x1) => ({ k: 'box', p: [(x0 + x1) / 2, H / 2, -10.3], s: [x1 - x0, H, 0.6], c: CREAM })),
+    ...ELEVATORS.map((ex): Part => ({ k: 'box', p: [ex, (CAR.h + H) / 2, -10.3], s: [CAR.w, H - CAR.h, 0.6], c: CREAM })),
     { p: [0.1, H + 0.18, -10.25], s: [27.4, 0.36, 0.95], c: TRIM, rad: 0.08 },
-    { k: 'box', p: [0.15, 0.16, -9.97], s: [26, 0.32, 0.08], c: SKIRT },
+    ...wallAround(ELEVATORS, (x0, x1) => ({ k: 'box', p: [(x0 + x1) / 2, 0.16, -9.97], s: [x1 - x0, 0.32, 0.08], c: SKIRT }), 13.15),
     // 모서리·벽 끝 기둥
     { p: [-13.2, H / 2 + 0.12, -10.2], s: [1.1, H + 0.6, 1.1], c: STONE, rad: 0.12 },
     { p: [-13.25, H / 2 + 0.12, 10.25], s: [0.95, H + 0.6, 0.95], c: STONE, rad: 0.12 },
@@ -340,6 +357,37 @@ const DESK_GLOW: Part[] = [{ k: 'box', p: [-9.61, 1.64, -6.5], s: [0.02, 0.5, 0.
 
 // ---------------------------------------------------------------- 엘리베이터 벽 (z = -10)
 
+/** 엘리베이터 칸 안: 바닥·벽 패널·손잡이·거울·버튼판 */
+function carParts(ex: number): Part[] {
+  const z0 = -10.0
+  const zb = z0 - 0.6 - CAR.d // 안쪽 뒷벽
+  const zc = (z0 + zb) / 2
+  const depth = z0 - zb
+  const hw = CAR.w / 2
+  const PANEL = '#d9c3a0'
+  const out: Part[] = [
+    // 바닥 (어두운 돌) + 문턱
+    { k: 'box', p: [ex, 0.03, zc], s: [CAR.w, 0.06, depth], c: '#6b6460' },
+    { k: 'box', p: [ex, 0.065, zc - 0.2], s: [CAR.w - 0.5, 0.01, depth - 0.9], c: '#7a726c' },
+    // 뒷벽·옆벽·천장
+    { k: 'box', p: [ex, CAR.h / 2, zb - 0.05], s: [CAR.w + 0.2, CAR.h, 0.1], c: PANEL },
+    { k: 'box', p: [ex - hw - 0.05, CAR.h / 2, zc], s: [0.1, CAR.h, depth], c: '#cdb48e' },
+    { k: 'box', p: [ex + hw + 0.05, CAR.h / 2, zc], s: [0.1, CAR.h, depth], c: '#cdb48e' },
+    { k: 'box', p: [ex, CAR.h + 0.05, zc], s: [CAR.w + 0.2, 0.1, depth], c: '#e9e4dc' },
+    // 뒷벽 거울 + 손잡이
+    { k: 'box', p: [ex, 2.05, zb + 0.01], s: [1.6, 1.7, 0.02], c: '#bcd3dc' },
+    { k: 'box', p: [ex, 1.0, zb + 0.12], s: [CAR.w - 0.3, 0.06, 0.06], c: STEEL },
+    { k: 'box', p: [ex - hw + 0.12, 1.0, zc - 0.3], s: [0.06, 0.06, depth - 1.2], c: STEEL },
+    { k: 'box', p: [ex + hw - 0.12, 1.0, zc - 0.3], s: [0.06, 0.06, depth - 1.2], c: STEEL },
+    // 옆벽 세로 줄눈
+    { k: 'box', p: [ex - hw + 0.01, CAR.h / 2, zc - 0.4], s: [0.02, CAR.h - 0.2, 0.03], c: '#b89d78' },
+    { k: 'box', p: [ex + hw - 0.01, CAR.h / 2, zc - 0.4], s: [0.02, CAR.h - 0.2, 0.03], c: '#b89d78' },
+    // 버튼판 (오른쪽 벽 앞쪽)
+    { k: 'box', p: [ex + hw - 0.02, 1.45, z0 - 0.95], s: [0.04, 0.9, 0.36], c: STEEL_D },
+  ]
+  return out
+}
+
 const BACK: Part[] = (() => {
   const parts: Part[] = []
   // 책장
@@ -384,6 +432,7 @@ const BACK: Part[] = (() => {
       { p: [ex, 4.55, -9.92], s: [1.2, 0.82, 0.14], c: '#24262b', rad: 0.06 },
       // 호출 버튼 판
       { p: [ex + 1.98, 1.6, -9.95], s: [0.34, 0.7, 0.08], c: STEEL, rad: 0.04 },
+      ...carParts(ex),
     )
   }
   // 층 안내판
@@ -425,11 +474,11 @@ const BACK_GLOW: Part[] = [
   { k: 'box', p: [12.15, 3.75, -9.86], s: [0.72, 0.24, 0.02], c: '#2fae5f' },
   // 엘리베이터 위 조명·호출 버튼
   ...ELEVATORS.flatMap((ex): Part[] => [
-    { k: 'cyl', p: [ex, H - 0.55, -9.7], s: [0.34, 0.06, 0.34], c: '#fff3d6' },
     { k: 'sphere', p: [ex + 1.98, 1.74, -9.9], s: [0.14, 0.14, 0.05], c: '#ffb02e' },
     { k: 'sphere', p: [ex + 1.98, 1.46, -9.9], s: [0.14, 0.14, 0.05], c: '#ffe2a8' },
-    // 문 너머 밝은 엘리베이터 안
-    { k: 'box', p: [ex, 1.72, -9.99], s: [2.5, 3.44, 0.02], c: '#f1d6ae' },
+    // 엘리베이터 칸 천장 조명 + 버튼
+    { k: 'box', p: [ex, CAR.h - 0.01, -10.6 - CAR.d / 2], s: [CAR.w - 0.6, 0.02, CAR.d - 0.6], c: '#fff6e2' },
+    ...[0, 1, 2].map((i): Part => ({ k: 'box', p: [ex + CAR.w / 2 - 0.05, 1.7 - i * 0.22, -10.95], s: [0.02, 0.1, 0.1], c: '#ffd27a' })),
   ]),
 ]
 
@@ -574,6 +623,9 @@ export { swingLimbs }
 
 export const glassMaterial = new MeshLambertMaterial({ color: '#cfeaf7', transparent: true, opacity: 0.3, depthWrite: false })
 
+/** 문짝은 벽 두께 안쪽에 둔다: 열리면 양옆 벽 속으로 들어가 사라진다 */
+const DOOR_Z = -10.2
+
 /** 엘리베이터 문: 사람이 앞에 오면 양쪽으로 열린다 */
 function ElevatorDoors({ ex, onClick }: { ex: number; onClick: (e: ThreeEvent<MouseEvent>) => void }) {
   const left = useRef<Group>(null)
@@ -598,10 +650,10 @@ function ElevatorDoors({ ex, onClick }: { ex: number; onClick: (e: ThreeEvent<Mo
   })
   return (
     <group onClick={onClick}>
-      <group ref={left} position={[ex - 0.61, 0, -9.93]}>
+      <group ref={left} position={[ex - 0.61, 0, DOOR_Z]}>
         <Prop id="lobby:leaf" parts={leaf} shadow={false} />
       </group>
-      <group ref={right} position={[ex + 0.61, 0, -9.93]}>
+      <group ref={right} position={[ex + 0.61, 0, DOOR_Z]}>
         <Prop id="lobby:leaf" parts={leaf} shadow={false} />
       </group>
       {/* 층 표시등: 주황 픽셀 글씨 */}
