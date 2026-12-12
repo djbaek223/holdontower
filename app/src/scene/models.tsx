@@ -10,8 +10,9 @@ export const MODELS = {
   tree: '/models/tree.glb',
   lamp: '/models/lamp.glb',
   planter: '/models/planter.glb',
-  /** Blender 로 만들고 조명·그림자를 구워 넣은 삼성전자 사옥 (tools/blender/samsung_office.py) */
+  /** Blender 로 만들고 조명·그림자를 구워 넣은 사옥 (tools/blender/office_glb.py) */
   samsungOffice: '/models/samsung_office.glb',
+  skhynixOffice: '/models/skhynix_office.glb',
 } as const
 
 // 압축(Draco) 디코더를 외부 CDN에서 받지 않도록 false

@@ -366,11 +366,11 @@ function LobbyGlass({ lobby, side, out = 0.03 }: { lobby: MeshBasicMaterial; sid
 }
 
 /**
- * Blender 로 만든 삼성전자 사옥 (public/models/samsung_office.glb, tools/blender/samsung_office.py).
+ * Blender 로 만든 사옥 (public/models/*_office.glb, tools/blender/office_glb.py).
  * 조명·그림자·간접광을 텍스처에 구워 넣었으므로 조명 없이(MeshBasic) 그대로 보여 준다. 그림자는 바닥에 드리운다.
  */
-function SamsungGlb() {
-  const { scene } = useModel(MODELS.samsungOffice)
+function OfficeGlb({ url }: { url: string }) {
+  const { scene } = useModel(url)
   const model = useMemo(() => {
     const m = scene.clone(true)
     m.traverse((o) => {
@@ -386,11 +386,11 @@ function SamsungGlb() {
 }
 
 export function OfficeBuilding({ b }: { b: BuildingConfig }) {
-  if (b.id === 'skhynix') return <SkOffice b={b} />
+  const sk = b.id === 'skhynix'
   // GLB 를 불러오는 동안이나 실패하면 코드로 만든 모델을 보여 준다
   return (
-    <WithModel fallback={<SamsungOffice b={b} />}>
-      <SamsungGlb />
+    <WithModel fallback={sk ? <SkOffice b={b} /> : <SamsungOffice b={b} />}>
+      <OfficeGlb url={sk ? MODELS.skhynixOffice : MODELS.samsungOffice} />
     </WithModel>
   )
 }

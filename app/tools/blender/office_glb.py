@@ -1,9 +1,10 @@
 """
-삼성전자 사옥 GLB 를 Blender(bpy)로 만든다. 조명·그림자·간접광을 텍스처에 구워(bake) 넣는다.
+사옥 GLB(삼성전자·SK하이닉스)를 Blender(bpy)로 만든다. 조명·그림자·간접광을 텍스처에 구워(bake) 넣는다.
 
-    python samsung_office.py --out ../../public/models/samsung_office.glb [--size 2048] [--samples 96] [--preview preview.png]
+    python office_glb.py --building samsung  --out ../../public/models/samsung_office.glb  [--size 2048] [--samples 64] [--preview preview.png]
+    python office_glb.py --building skhynix --out ../../public/models/skhynix_office.glb
 
-  - 모양과 크기는 게임 속 삼성전자(src/scene/OfficeBuilding.tsx 의 samsungParts + frontParts)와 같다.
+  - 모양과 크기는 게임 속 빌딩(src/scene/OfficeBuilding.tsx 의 samsungParts·skParts + frontParts)과 같다.
     바닥 10×10, 정문 +Z(게임 좌표). 마을 충돌 영역·입구 위치가 그대로 맞는다.
   - 단단한 부분(벽·창틀·차양·계단·화단·가로등·옥상)은 모서리를 둥글린 뒤 한 덩어리로 합쳐
     Cycles 로 COMBINED(직사광 + 간접광 + 발광)를 한 장의 텍스처에 굽는다. 게임에서는 조명 없이(Unlit) 그대로 보여 준다.
@@ -25,11 +26,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEX = os.path.join(HERE, 'tex')
 
 ap = argparse.ArgumentParser()
+ap.add_argument('--building', choices=['samsung', 'skhynix'], required=True)
 ap.add_argument('--out', required=True)
 ap.add_argument('--size', type=int, default=2048)
-ap.add_argument('--samples', type=int, default=96)
+ap.add_argument('--samples', type=int, default=64)
 ap.add_argument('--preview', default='')
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
+B = args.building
 
 # ---------------------------------------------------------------- 치수 (OfficeBuilding.tsx 와 같다)
 W = D = 10.0
@@ -42,8 +45,13 @@ GLASS_Y0 = LOBBY_H + 0.6
 GLASS_Y1 = LOBBY_H + FLOORS * FLOOR_H - 0.4
 GLASS_H = GLASS_Y1 - GLASS_Y0
 TOP = LOBBY_H + FLOORS * FLOOR_H + 2.4
+# 삼성전자
 CURTAIN = (-4.3, 2.1, 5)  # x0, x1, cols
 SIDE = (-3.1, 1.5, 2)  # z0, z1, cols
+# SK하이닉스
+SK_RIBBON = (-4.4, 4.4, 8)  # x0, x1, cols
+SK_SIDE = (2.3, 3.7)  # z0, z1
+floor_line = lambda f: GLASS_Y0 + GLASS_H / FLOORS * f
 MX, MZ = 4.8, FRONT + 3.15
 
 # ---------------------------------------------------------------- 장면 초기화
@@ -98,11 +106,12 @@ def emit_mat(hexc, strength=2.0):
     return m
 
 
-def tile_mat():
-    """흰 타일 외벽: 면 방향에 맞춰 벽돌 텍스처(줄눈 격자)를 투영"""
-    if 'tile' in _mats:
-        return _mats['tile']
-    m = bpy.data.materials.new('tile')
+def tile_mat(c1='#f7f9fc', c2='#edf1f6', mortar='#d3d9e2', size=0.62):
+    """타일 외벽: 면 방향에 맞춰 벽돌 텍스처(줄눈 격자)를 투영. 기본은 흰 타일"""
+    key = ('tile', c1, size)
+    if key in _mats:
+        return _mats[key]
+    m = bpy.data.materials.new(f'tile{c1}')
     m.use_nodes = True
     nt = m.node_tree
     n = nt.nodes
@@ -146,16 +155,16 @@ def tile_mat():
     brick = n.new('ShaderNodeTexBrick')
     brick.offset = 0.0  # 엇갈리지 않은 격자 타일
     brick.inputs['Scale'].default_value = 1.0
-    brick.inputs['Brick Width'].default_value = 0.62
-    brick.inputs['Row Height'].default_value = 0.62
+    brick.inputs['Brick Width'].default_value = size
+    brick.inputs['Row Height'].default_value = size
     brick.inputs['Mortar Size'].default_value = 0.025
     brick.inputs['Mortar Smooth'].default_value = 0.3
-    brick.inputs['Color1'].default_value = srgb('#f7f9fc')
-    brick.inputs['Color2'].default_value = srgb('#edf1f6')
-    brick.inputs['Mortar'].default_value = srgb('#d3d9e2')
+    brick.inputs['Color1'].default_value = srgb(c1)
+    brick.inputs['Color2'].default_value = srgb(c2)
+    brick.inputs['Mortar'].default_value = srgb(mortar)
     nt.links.new(mix2.outputs[1], brick.inputs['Vector'])
     nt.links.new(brick.outputs['Color'], bsdf.inputs['Base Color'])
-    _mats['tile'] = m
+    _mats[key] = m
     return m
 
 
@@ -195,48 +204,103 @@ def sphere(p, r, mat):
     return o
 
 
-# ---------------------------------------------------------------- 단단한 부분 (samsungParts + frontParts)
+# ---------------------------------------------------------------- 공통 재질
 WHITE = tile_mat()
 STONE = color_mat('#c5cad2')
 DARK = color_mat('#2b2f36', 0.5)
-MULLION = color_mat('#1f3657', 0.4)
-BLUE = color_mat('#1e4fd6', 0.5)
 LEAF = [color_mat('#4caf50', 0.9), color_mat('#5cbf4a', 0.9), color_mat('#43a047', 0.9)]
 
-box((0, 0.2, 0), (W + 0.6, 0.4, D + 0.6), STONE, 0.06)
-box((0, (0.4 + TOP) / 2, 0), (W, TOP - 0.4, D), WHITE, 0.08)
 
-# 정면 커튼월 창틀
-cw = (CURTAIN[1] - CURTAIN[0]) / CURTAIN[2]
-for i in range(CURTAIN[2] + 1):
-    box((CURTAIN[0] + i * cw, (GLASS_Y0 + GLASS_Y1) / 2, FRONT + 0.08), (0.14, GLASS_H + 0.14, 0.14), MULLION, 0.02)
-for f in range(FLOORS + 1):
-    y = GLASS_Y0 + GLASS_H / FLOORS * f
-    box(((CURTAIN[0] + CURTAIN[1]) / 2, y, FRONT + 0.08), (CURTAIN[1] - CURTAIN[0] + 0.14, 0.14, 0.14), MULLION, 0.02)
-# 오른쪽 면 유리 기둥 창틀
-sw = (SIDE[1] - SIDE[0]) / SIDE[2]
-for i in range(SIDE[2] + 1):
-    box((RIGHT + 0.08, (GLASS_Y0 + GLASS_Y1) / 2, SIDE[0] + i * sw), (0.14, GLASS_H + 0.14, 0.14), MULLION, 0.02)
-for f in range(FLOORS + 1):
-    y = GLASS_Y0 + GLASS_H / FLOORS * f
-    box((RIGHT + 0.08, y, (SIDE[0] + SIDE[1]) / 2), (0.14, 0.14, SIDE[1] - SIDE[0] + 0.14), MULLION, 0.02)
-box((RIGHT + 0.05, (LOBBY_H + TOP) / 2, SIDE[1] + 0.5), (0.12, TOP - LOBBY_H, 0.35), BLUE, 0.03)  # 파란 세로 띠
-box((-1.0, TOP - 1.2, FRONT + 0.2), (8.5, 2.2, 0.55), BLUE, 0.06)  # 파란 간판대
+def roof_rim():
+    """옥상 바닥과 흰 난간. 앞뒤 난간은 전체 폭, 좌우 난간은 그 사이만 (모서리에서 겹치면 구울 때 검은 점이 생긴다)"""
+    box((0, TOP + 0.05, 0), (W, 0.1, D), color_mat('#6b7078'), 0)
+    for x, z, sx, sz in [(0, FRONT - 0.15, W, 0.3), (0, -FRONT + 0.15, W, 0.3), (RIGHT - 0.15, 0, 0.3, D - 0.6), (-RIGHT + 0.15, 0, 0.3, D - 0.6)]:
+        box((x, TOP + 0.35, z), (sx, 0.6, sz), color_mat('#f3f4f6'), 0)
 
-# 지붕: 바닥, 난간, 펜트하우스, 실외기, 안테나
-box((0, TOP + 0.05, 0), (W, 0.1, D), color_mat('#6b7078'), 0)
-# 앞뒤 난간은 전체 폭, 좌우 난간은 그 사이만 (모서리에서 겹치면 구울 때 검은 점이 생긴다)
-for x, z, sx, sz in [(0, FRONT - 0.15, W, 0.3), (0, -FRONT + 0.15, W, 0.3), (RIGHT - 0.15, 0, 0.3, D - 0.6), (-RIGHT + 0.15, 0, 0.3, D - 0.6)]:
-    box((x, TOP + 0.35, z), (sx, 0.6, sz), color_mat('#f3f4f6'), 0)  # 모서리에서 겹치므로 둥글리지 않는다
-box((0.4, TOP + 0.9, -1), (4.6, 1.7, 3.8), color_mat('#d9dde3'), 0.06)
-box((0.4, TOP + 1.85, -1), (4.9, 0.22, 4.1), color_mat('#5d636c'), 0.04)
-box((-3, TOP + 0.45, 2.2), (1.2, 0.7, 1.2), color_mat('#b4bac2'), 0.05)
-cyl((3.4, TOP + 1.9, -2.4), 0.08, 3.8, color_mat('#c9ced6', 0.4), 8)
-sphere((3.4, TOP + 3.95, -2.4), 0.25, emit_mat('#ff4a3d', 3.0))
 
-# 표지석
-box((MX, 1.2, MZ - 0.25), (2.3, 1.6, 0.5), color_mat('#8d939b'), 0.06)
-box((MX, 2.03, MZ - 0.25), (2.4, 0.08, 0.56), color_mat('#7a8088'), 0.02)
+def build_samsung():
+    """삼성전자 몸체 (samsungParts): 흰 타일, 파란 유리 커튼월, 파란 간판대·세로 띠, 각진 회색 표지석"""
+    MULLION = color_mat('#1f3657', 0.4)
+    BLUE = color_mat('#1e4fd6', 0.5)
+    box((0, 0.2, 0), (W + 0.6, 0.4, D + 0.6), STONE, 0.06)
+    box((0, (0.4 + TOP) / 2, 0), (W, TOP - 0.4, D), WHITE, 0.08)
+
+    # 정면 커튼월 창틀
+    cw = (CURTAIN[1] - CURTAIN[0]) / CURTAIN[2]
+    for i in range(CURTAIN[2] + 1):
+        box((CURTAIN[0] + i * cw, (GLASS_Y0 + GLASS_Y1) / 2, FRONT + 0.08), (0.14, GLASS_H + 0.14, 0.14), MULLION, 0.02)
+    for f in range(FLOORS + 1):
+        y = GLASS_Y0 + GLASS_H / FLOORS * f
+        box(((CURTAIN[0] + CURTAIN[1]) / 2, y, FRONT + 0.08), (CURTAIN[1] - CURTAIN[0] + 0.14, 0.14, 0.14), MULLION, 0.02)
+    # 오른쪽 면 유리 기둥 창틀
+    sw = (SIDE[1] - SIDE[0]) / SIDE[2]
+    for i in range(SIDE[2] + 1):
+        box((RIGHT + 0.08, (GLASS_Y0 + GLASS_Y1) / 2, SIDE[0] + i * sw), (0.14, GLASS_H + 0.14, 0.14), MULLION, 0.02)
+    for f in range(FLOORS + 1):
+        y = GLASS_Y0 + GLASS_H / FLOORS * f
+        box((RIGHT + 0.08, y, (SIDE[0] + SIDE[1]) / 2), (0.14, 0.14, SIDE[1] - SIDE[0] + 0.14), MULLION, 0.02)
+    box((RIGHT + 0.05, (LOBBY_H + TOP) / 2, SIDE[1] + 0.5), (0.12, TOP - LOBBY_H, 0.35), BLUE, 0.03)  # 파란 세로 띠
+    box((-1.0, TOP - 1.2, FRONT + 0.2), (8.5, 2.2, 0.55), BLUE, 0.06)  # 파란 간판대
+
+    # 지붕: 바닥, 난간, 펜트하우스, 실외기, 안테나
+    roof_rim()
+    box((0.4, TOP + 0.9, -1), (4.6, 1.7, 3.8), color_mat('#d9dde3'), 0.06)
+    box((0.4, TOP + 1.85, -1), (4.9, 0.22, 4.1), color_mat('#5d636c'), 0.04)
+    box((-3, TOP + 0.45, 2.2), (1.2, 0.7, 1.2), color_mat('#b4bac2'), 0.05)
+    cyl((3.4, TOP + 1.9, -2.4), 0.08, 3.8, color_mat('#c9ced6', 0.4), 8)
+    sphere((3.4, TOP + 3.95, -2.4), 0.25, emit_mat('#ff4a3d', 3.0))
+
+    # 표지석
+    box((MX, 1.2, MZ - 0.25), (2.3, 1.6, 0.5), color_mat('#8d939b'), 0.06)
+    box((MX, 2.03, MZ - 0.25), (2.4, 0.08, 0.56), color_mat('#7a8088'), 0.02)
+
+def build_skhynix():
+    """SK하이닉스 몸체 (skParts): 회색 석재 1층, 띠 유리와 흰 선반, 흰 간판대, 오른쪽 면 작은 창·주황/빨강 띠·회색 루버, 짙은 기계실, 둥근 흰 표지석"""
+    MULLION = color_mat('#2c5784', 0.4)
+    RED = color_mat('#e8253d', 0.5)
+    ORANGE = color_mat('#f47a20', 0.5)
+    box((0, 0.2, 0), (W + 0.6, 0.4, D + 0.6), STONE, 0.06)
+    box((0, (0.4 + TOP) / 2, 0), (W, TOP - 0.4, D), WHITE, 0.08)
+    # 1층 회색 석재 (조금 두껍게 감싼다, 큰 타일)
+    box((0, (0.4 + LOBBY_H + 0.2) / 2, 0), (W + 0.14, LOBBY_H - 0.2, D + 0.14), tile_mat('#b3b9c1', '#aab1ba', '#8e959e', 0.8), 0.05)
+    # 정면 띠 유리 창틀 + 층마다 튀어나온 흰 선반
+    cw = (SK_RIBBON[1] - SK_RIBBON[0]) / SK_RIBBON[2]
+    for i in range(SK_RIBBON[2] + 1):
+        box((SK_RIBBON[0] + i * cw, (GLASS_Y0 + GLASS_Y1) / 2, FRONT + 0.07), (0.1, GLASS_H, 0.1), MULLION, 0.015)
+    for f in range(FLOORS + 1):
+        box((0, floor_line(f), FRONT + 0.28), (W * 0.94, 0.2, 0.56), color_mat('#fbfbfc'), 0.04)
+    box((0, 4.72, FRONT + 0.22), (4.8, 0.7, 0.36), color_mat('#33373e', 0.5), 0.04)  # 차양 위 짙은 간판판
+    box((0, TOP - 1.25, FRONT + 0.15), (W + 0.1, 2.3, 0.5), color_mat('#fdfdfe'), 0.06)  # 맨 위 흰 간판대
+    # 오른쪽 면: 좁은 유리 기둥 창틀, 작은 네모 창, 주황·빨강 세로 띠, 회색 루버
+    for z in SK_SIDE:
+        box((RIGHT + 0.07, (GLASS_Y0 + GLASS_Y1) / 2, z), (0.12, GLASS_H + 0.12, 0.12), MULLION, 0.02)
+    for f in range(FLOORS + 1):
+        box((RIGHT + 0.07, floor_line(f), (SK_SIDE[0] + SK_SIDE[1]) / 2), (0.12, 0.12, SK_SIDE[1] - SK_SIDE[0] + 0.12), MULLION, 0.02)
+    for f in range(FLOORS):
+        y = (floor_line(f) + floor_line(f + 1)) / 2
+        box((RIGHT + 0.05, y, 0.5), (0.08, 0.95, 1.1), MULLION, 0.02)
+        box((RIGHT + 0.07, y, 0.5), (0.06, 0.75, 0.9), color_mat('#4d8fdc', 0.3), 0.01)
+    mid = (LOBBY_H + TOP) / 2 + 0.6
+    box((RIGHT + 0.08, (mid + TOP - 0.3) / 2, -1.7), (0.14, TOP - 0.3 - mid, 0.6), ORANGE, 0.03)
+    box((RIGHT + 0.08, (LOBBY_H + 0.2 + mid) / 2, -1.7), (0.14, mid - LOBBY_H - 0.2, 0.6), RED, 0.03)
+    box((RIGHT + 0.08, (LOBBY_H + TOP) / 2, -1.15), (0.12, TOP - LOBBY_H - 0.4, 0.18), RED, 0.02)
+    box((RIGHT + 0.03, (LOBBY_H + TOP) / 2, -3.45), (0.06, TOP - LOBBY_H - 0.4, 2.3), color_mat('#7c838c'), 0.01)
+    for i in range(8):
+        box((RIGHT + 0.1, (LOBBY_H + TOP) / 2, -4.5 + i * 0.3), (0.14, TOP - LOBBY_H - 0.4, 0.08), color_mat('#5b626b', 0.5), 0.015)
+    # 옥상: 흰 난간, 짙은 기계실, 실외기(그릴), 안테나
+    roof_rim()
+    box((-0.6, TOP + 1.05, -0.6), (5.8, 1.9, 4.8), color_mat('#6b717a'), 0.06)
+    box((-0.6, TOP + 2.05, -0.6), (6.1, 0.2, 5.1), color_mat('#4f555d'), 0.04)
+    box((3.1, TOP + 0.75, 1.9), (1.8, 1.3, 1.5), color_mat('#c3c8cf'), 0.05)
+    for i in range(4):
+        box((4.02, TOP + 0.45 + i * 0.22, 1.9), (0.04, 0.06, 1.3), color_mat('#7d848d'), 0)
+    cyl((3.4, TOP + 2.0, -2.6), 0.08, 4.0, color_mat('#c9ced6', 0.4), 8)
+    sphere((3.4, TOP + 4.15, -2.6), 0.25, emit_mat('#ff4a3d', 3.0))
+    # 표지석: 둥근 흰 돌
+    box((MX, 1.15, MZ - 0.25), (2.6, 1.5, 0.55), color_mat('#eceef1'), 0.22)
+
+
+(build_samsung if B == 'samsung' else build_skhynix)()
 
 # 정문: 유리문 창틀, 차양, 계단, 발판
 for x in (-2.4, -1.2, 0, 1.2, 2.4):
@@ -325,13 +389,23 @@ def plane(name, center, size, facing, mat, uv_max=(1, 1), uv_min=(0, 0)):
 
 glass = image_mat('glass', 'glass_office.png')
 lobby = image_mat('lobby', 'glass_lobby.png')
-plane('curtain', ((CURTAIN[0] + CURTAIN[1]) / 2, (GLASS_Y0 + GLASS_Y1) / 2, FRONT + 0.03), (CURTAIN[1] - CURTAIN[0], GLASS_H), 'front', glass, (CURTAIN[2] / 4, FLOORS / 2))
-plane('side', (RIGHT + 0.03, (GLASS_Y0 + GLASS_Y1) / 2, (SIDE[0] + SIDE[1]) / 2), (SIDE[1] - SIDE[0], GLASS_H), 'right', glass, (SIDE[2] / 4, FLOORS / 2))
-plane('lobby', (0, 2.0, FRONT + 0.03), (4.8, 3.1), 'front', lobby, (1, 0.5))
-plane('lobbySide', (RIGHT + 0.05, 2.45, -0.8), (4.4, 3.6), 'right', lobby, (1, 0.5))
-plane('signTop', (-1.0, TOP - 1.2, FRONT + 0.48), (8.5, 2.2), 'front', image_mat('signTop', 'sign_top.png'))
-plane('signCanopy', (0, 4.0, FRONT + 1.91), (5.8, 0.45), 'front', image_mat('signCanopy', 'sign_canopy.png'))
-plane('signStone', (MX, 1.2, MZ + 0.01), (2.3, 1.6), 'front', image_mat('signStone', 'sign_stone.png'))
+if B == 'samsung':
+    plane('curtain', ((CURTAIN[0] + CURTAIN[1]) / 2, (GLASS_Y0 + GLASS_Y1) / 2, FRONT + 0.03), (CURTAIN[1] - CURTAIN[0], GLASS_H), 'front', glass, (CURTAIN[2] / 4, FLOORS / 2))
+    plane('side', (RIGHT + 0.03, (GLASS_Y0 + GLASS_Y1) / 2, (SIDE[0] + SIDE[1]) / 2), (SIDE[1] - SIDE[0], GLASS_H), 'right', glass, (SIDE[2] / 4, FLOORS / 2))
+    plane('lobby', (0, 2.0, FRONT + 0.03), (4.8, 3.1), 'front', lobby, (1, 0.5))
+    plane('lobbySide', (RIGHT + 0.05, 2.45, -0.8), (4.4, 3.6), 'right', lobby, (1, 0.5))
+    plane('signTop', (-1.0, TOP - 1.2, FRONT + 0.48), (8.5, 2.2), 'front', image_mat('signTop', 'sign_top.png'))
+    plane('signCanopy', (0, 4.0, FRONT + 1.91), (5.8, 0.45), 'front', image_mat('signCanopy', 'sign_canopy.png'))
+    plane('signStone', (MX, 1.2, MZ + 0.01), (2.3, 1.6), 'front', image_mat('signStone', 'sign_stone.png'))
+else:
+    plane('ribbon', ((SK_RIBBON[0] + SK_RIBBON[1]) / 2, (GLASS_Y0 + GLASS_Y1) / 2, FRONT + 0.03), (SK_RIBBON[1] - SK_RIBBON[0], GLASS_H), 'front', glass, (SK_RIBBON[2] / 4, FLOORS / 2))
+    plane('side', (RIGHT + 0.03, (GLASS_Y0 + GLASS_Y1) / 2, (SK_SIDE[0] + SK_SIDE[1]) / 2), (SK_SIDE[1] - SK_SIDE[0], GLASS_H), 'right', glass, (2 / 4, FLOORS / 2))
+    # 1층 유리는 두꺼운 석재 앞으로
+    plane('lobby', (0, 2.0, FRONT + 0.09), (4.8, 3.1), 'front', lobby, (1, 0.5))
+    plane('lobbySide', (RIGHT + 0.11, 2.45, -0.8), (4.4, 3.6), 'right', lobby, (1, 0.5))
+    plane('signTop', (0, TOP - 1.25, FRONT + 0.405), (W + 0.1, 2.3), 'front', image_mat('signTop', 'sk_sign_top.png'))
+    plane('signPlate', (0, 4.72, FRONT + 0.405), (4.8, 0.7), 'front', image_mat('signPlate', 'sk_sign_plate.png'))
+    plane('signStone', (MX, 1.15, MZ + 0.035), (2.2, 1.1), 'front', image_mat('signStone', 'sk_sign_stone.png'))
 
 # ---------------------------------------------------------------- 조명 (게임 마을과 같은 해 방향 + 하늘빛)
 sun_data = bpy.data.lights.new('sun', 'SUN')
@@ -361,8 +435,8 @@ bpy.context.view_layer.objects.active = solid[0]
 bpy.ops.object.convert(target='MESH')  # 모디파이어(둥글림) 적용
 bpy.ops.object.join()
 body = bpy.context.active_object
-body.name = 'samsung_office'
-body.data.name = 'samsung_office'
+body.name = f'{B}_office'
+body.data.name = f'{B}_office'
 # 바닥을 향한 면은 보이지 않으니 지워 텍스처 공간을 아낀다
 bm = bmesh.new()
 bm.from_mesh(body.data)
@@ -378,7 +452,7 @@ bpy.ops.object.mode_set(mode='OBJECT')
 print('faces', len(body.data.polygons), file=sys.stderr)
 
 # ---------------------------------------------------------------- 굽기
-bake_img = bpy.data.images.new('samsung_office_bake', args.size, args.size)
+bake_img = bpy.data.images.new(f'{B}_office_bake', args.size, args.size)
 for m in body.data.materials:
     nt = m.node_tree
     node = nt.nodes.new('ShaderNodeTexImage')
@@ -408,7 +482,7 @@ print('baked', bake_path, file=sys.stderr)
 
 # ---------------------------------------------------------------- 내보낼 재질: 구운 텍스처 하나
 body.data.materials.clear()
-baked = bpy.data.materials.new('samsung_office_baked')
+baked = bpy.data.materials.new(f'{B}_office_baked')
 baked.use_nodes = True
 nt = baked.node_tree
 img = nt.nodes.new('ShaderNodeTexImage')
