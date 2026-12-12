@@ -14,6 +14,7 @@ import { RoomCamera, type RoomView } from './RoomCamera'
 import { clickBlocked, roomGesture } from './touchGesture'
 import { player } from '../store'
 import type { LoungeSession } from '../lib/lounge'
+import { changeOf, kstTime, marketOpen, QUOTE_DELAY_NOTE, won, type Quote } from '../lib/quote'
 
 /**
  * 층 라운지 (아이소메트릭 단면 디오라마, 30명 이상이 돌아다닐 수 있게 가운데를 비웠다).
@@ -29,7 +30,7 @@ const LIFT_Z = 7.2
 /** 소식 게시판 (왼쪽 벽) */
 const BOARD = { z0: -10, z1: -1.4 }
 
-export type LoungeNear = 'elevator' | 'board' | null
+export type LoungeNear = 'elevator' | 'board' | 'tv' | null
 
 const CREAM = '#f3e9da'
 const TRIM = '#c2ab91'
@@ -417,6 +418,7 @@ const nav = makeNav(BLOCKS, BOUNDS)
 function nearOf(p: Vector3): LoungeNear {
   if (p.x < -13.6 && Math.abs(p.z - LIFT_Z) < 1.6) return 'elevator'
   if (p.x < -12.8 && p.z > BOARD.z0 - 0.5 && p.z < BOARD.z1 + 0.5) return 'board'
+  if (Math.abs(p.x - TV.x) < 3.6 && p.z < -8.2) return 'tv'
   return null
 }
 
@@ -432,16 +434,22 @@ export function walkTo(x: number, z: number) {
   me.target = me.path.shift() ?? null
 }
 export const walkToBoard = () => walkTo(-13.6, (BOARD.z0 + BOARD.z1) / 2)
+/** TV 앞까지 걸어간다. 도착하면 '주가 보기' 버튼이 나온다 */
+export const walkToTv = () => walkTo(TV.x, -9.4)
 /** 엘리베이터 앞까지 걸어간다. onArrive 가 있으면 도착하는 대로 실행 (타기) */
 export const walkToElevator = (onArrive?: () => void) => {
   walkTo(-14.2, LIFT_Z)
   me.then = onArrive ?? null
 }
 
-// ---------------------------------------------------------------- 시장 뉴스 TV 화면
+// ---------------------------------------------------------------- 주가 TV 화면
 
-/** 진행자와 차트가 있는 뉴스 화면 (장식용, 실제 시세가 아니다) */
-function useTvTexture() {
+const TV = { x: 1, z: -11.83 }
+const TV_UP = '#ff6b5e'
+const TV_DOWN = '#6fa8ff'
+
+/** 이 건물 종목의 오늘 주가를 그린 TV 화면 (시세는 FloorScreen 이 받아 온다) */
+function useTvTexture(title: string, quote: Quote | null) {
   const tex = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = 512
@@ -450,88 +458,98 @@ function useTvTexture() {
     t.colorSpace = SRGBColorSpace
     return t
   }, [])
-  const series = useRef<number[]>(Array.from({ length: 40 }, (_, i) => 50 + Math.sin(i / 4) * 12 + i * 0.6))
   useEffect(() => {
-    const draw = () => {
-      const c = tex.image as HTMLCanvasElement
-      const ctx = c.getContext('2d')!
-      const g = ctx.createLinearGradient(0, 0, 0, 288)
-      g.addColorStop(0, '#1f4fa3')
-      g.addColorStop(1, '#173a7a')
-      ctx.fillStyle = g
-      ctx.fillRect(0, 0, 512, 288)
-      // 진행자 (블록 캐릭터)
-      ctx.fillStyle = '#2a3550'
-      ctx.fillRect(40, 150, 140, 110)
-      ctx.fillStyle = '#f3c9a0'
-      ctx.fillRect(70, 70, 80, 80)
-      ctx.fillStyle = '#22201f'
-      ctx.fillRect(66, 60, 88, 26)
-      ctx.fillStyle = '#1e1b1a'
-      ctx.fillRect(90, 105, 8, 12)
-      ctx.fillRect(122, 105, 8, 12)
-      ctx.fillStyle = '#f4efe2'
-      ctx.fillRect(100, 150, 20, 50)
-      ctx.fillStyle = '#d9534a'
-      ctx.fillRect(105, 155, 10, 40)
-      // 차트 패널
-      ctx.fillStyle = '#0f2a5c'
-      ctx.fillRect(220, 40, 270, 170)
-      ctx.strokeStyle = '#2f4f8a'
-      ctx.lineWidth = 1
-      for (let k = 1; k < 4; k++) {
-        ctx.beginPath()
-        ctx.moveTo(220, 40 + k * 42)
-        ctx.lineTo(490, 40 + k * 42)
-        ctx.stroke()
-      }
-      const s = series.current
-      const min = Math.min(...s)
-      const max = Math.max(...s)
-      ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = 4
-      ctx.beginPath()
-      s.forEach((v, k) => {
-        const x = 230 + (k / (s.length - 1)) * 250
-        const y = 195 - ((v - min) / Math.max(1, max - min)) * 140
-        if (k) ctx.lineTo(x, y)
-        else ctx.moveTo(x, y)
-      })
-      ctx.stroke()
-      // 막대 (거래량 느낌)
-      s.slice(-20).forEach((v, k) => {
-        ctx.fillStyle = k % 3 ? '#4fbf7a' : '#e0645a'
-        ctx.fillRect(232 + k * 12.5, 205 - (v % 9) * 2, 8, (v % 9) * 2)
-      })
-      // 아래 자막 띠
-      ctx.fillStyle = '#d9534a'
-      ctx.fillRect(0, 238, 120, 50)
-      ctx.fillStyle = '#f6f1e7'
-      ctx.fillRect(120, 238, 392, 50)
+    const c = tex.image as HTMLCanvasElement
+    const ctx = c.getContext('2d')!
+    const g = ctx.createLinearGradient(0, 0, 0, 288)
+    g.addColorStop(0, '#1b2f57')
+    g.addColorStop(1, '#101d38')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 512, 288)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 30px sans-serif'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillText(title, 24, 46)
+    if (!quote) {
+      ctx.fillStyle = '#c9d3e6'
+      ctx.font = '22px sans-serif'
+      ctx.fillText('시세 불러오는 중…', 24, 150)
+    } else {
+      const ch = changeOf(quote)
+      const color = ch.dir === 'up' ? TV_UP : ch.dir === 'down' ? TV_DOWN : '#e6e9ef'
+      ctx.textAlign = 'right'
       ctx.fillStyle = '#ffffff'
-      ctx.font = 'bold 22px sans-serif'
-      ctx.fillText('LIVE', 30, 271)
-      ctx.fillStyle = '#26282d'
-      ctx.font = 'bold 22px sans-serif'
-      ctx.fillText('시장 뉴스 · 오늘의 흐름', 140, 271)
-      tex.needsUpdate = true
+      ctx.font = 'bold 30px sans-serif'
+      ctx.fillText(won(quote.price), 488, 46)
+      ctx.fillStyle = color
+      ctx.font = 'bold 20px sans-serif'
+      ctx.fillText(ch.text, 488, 74)
+      ctx.textAlign = 'left'
+      // 그래프 영역
+      const L = 24, R = 488, T = 92, B = 226
+      const pts = quote.points
+      const t0 = Math.min(quote.open, pts[0]?.[0] ?? quote.open)
+      const t1 = Math.max(quote.close, pts[pts.length - 1]?.[0] ?? quote.close)
+      const ps = pts.map((p) => p[1]).concat(quote.prevClose)
+      let lo = Math.min(...ps)
+      let hi = Math.max(...ps)
+      const pad = Math.max((hi - lo) * 0.08, quote.prevClose * 0.002)
+      lo -= pad
+      hi += pad
+      const X = (t: number) => L + ((t - t0) / Math.max(1, t1 - t0)) * (R - L)
+      const Y = (p: number) => T + (1 - (p - lo) / (hi - lo)) * (B - T)
+      // 전일 종가 점선
+      ctx.strokeStyle = '#5d6f94'
+      ctx.lineWidth = 2
+      ctx.setLineDash([8, 6])
+      ctx.beginPath()
+      ctx.moveTo(L, Y(quote.prevClose))
+      ctx.lineTo(R, Y(quote.prevClose))
+      ctx.stroke()
+      ctx.setLineDash([])
+      if (pts.length) {
+        // 선 아래를 옅게 채운다
+        ctx.beginPath()
+        pts.forEach((p, k) => (k ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))))
+        ctx.lineTo(X(pts[pts.length - 1][0]), B)
+        ctx.lineTo(X(pts[0][0]), B)
+        ctx.closePath()
+        ctx.fillStyle = ch.dir === 'down' ? 'rgba(111,168,255,0.16)' : 'rgba(255,107,94,0.16)'
+        ctx.fill()
+        ctx.strokeStyle = color
+        ctx.lineWidth = 4
+        ctx.lineJoin = 'round'
+        ctx.beginPath()
+        pts.forEach((p, k) => (k ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))))
+        ctx.stroke()
+        const last = pts[pts.length - 1]
+        ctx.fillStyle = color
+        ctx.beginPath()
+        ctx.arc(X(last[0]), Y(last[1]), 7, 0, Math.PI * 2)
+        ctx.fill()
+      }
     }
-    draw()
-    const id = window.setInterval(() => {
-      const s = series.current
-      s.push(s[s.length - 1] + (Math.random() - 0.48) * 4)
-      s.shift()
-      draw()
-    }, 1500)
-    return () => window.clearInterval(id)
-  }, [tex])
+    // 아래 자막 띠
+    const open = quote ? marketOpen(quote) : false
+    ctx.fillStyle = open ? '#d9534a' : '#59627a'
+    ctx.fillRect(0, 238, 128, 50)
+    ctx.fillStyle = '#f6f1e7'
+    ctx.fillRect(128, 238, 384, 50)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 22px sans-serif'
+    ctx.fillText(open ? 'LIVE' : '장 마감', open ? 36 : 26, 271)
+    ctx.fillStyle = '#26282d'
+    ctx.font = 'bold 19px sans-serif'
+    ctx.fillText(quote ? (quote.demo ? '예시 데이터 · 실제 시세 아님' : `${kstTime(quote.time)} 기준 · ${QUOTE_DELAY_NOTE}`) : '오늘의 주가', 144, 270)
+    tex.needsUpdate = true
+  }, [tex, title, quote])
   return tex
 }
 
-function Tv() {
-  const tex = useTvTexture()
+function Tv({ title, quote, onClick }: { title: string; quote: Quote | null; onClick: (e: ThreeEvent<MouseEvent>) => void }) {
+  const tex = useTvTexture(title, quote)
   return (
-    <mesh position={[1, 2.95, -11.83]}>
+    <mesh position={[TV.x, 2.95, TV.z]} onClick={onClick}>
       <planeGeometry args={[7.0, 3.75]} />
       <meshBasicMaterial map={tex} toneMapped={false} />
     </mesh>
@@ -746,6 +764,8 @@ export function LoungeScene({
   myId,
   floorLabel,
   newCount,
+  tvTitle,
+  quote,
   session,
   onNear,
   onElevator,
@@ -754,6 +774,8 @@ export function LoungeScene({
   myId: string
   floorLabel: string
   newCount: number
+  tvTitle: string
+  quote: Quote | null
   session: LoungeSession
   onNear: (n: LoungeNear) => void
   onElevator: () => void
@@ -773,6 +795,11 @@ export function LoungeScene({
     if (clickBlocked(e.delta, roomGesture)) return
     e.stopPropagation()
     walkToBoard() // 게시판 앞까지 걸어간다. 도착하면 '층 소식 보기' 버튼이 나온다
+  }
+  const tv = (e: ThreeEvent<MouseEvent>) => {
+    if (clickBlocked(e.delta, roomGesture)) return
+    e.stopPropagation()
+    walkToTv()
   }
   const toLift = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta, roomGesture)) return
@@ -815,7 +842,12 @@ export function LoungeScene({
       </group>
       <Prop id="lounge:back" parts={BACK} glow={BACK_GLOW} />
       <Prop id="lounge:edge" parts={EDGE} glow={EDGE_GLOW} />
-      <Tv />
+      <Tv title={tvTitle} quote={quote} onClick={tv} />
+      <Html position={[TV.x - 4.4, 4.6, TV.z + 0.2]} center zIndexRange={[11, 0]}>
+        <button className="board-tag tv-tag" onClick={walkToTv}>
+          주가 TV
+        </button>
+      </Html>
       {/* 유리 난간 */}
       <mesh position={[0, 0.66, 12]} material={glassMaterial}>
         <boxGeometry args={[32, 1.1, 0.04]} />

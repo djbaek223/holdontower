@@ -8,6 +8,10 @@
 export interface BuildingConfig {
   id: 'samsung' | 'skhynix'
   name: string
+  /** 종목 코드 (KRX 6자리) */
+  code: string
+  /** 시세 조회용 Yahoo 심볼 (라운지 TV 주가 그래프) */
+  ticker: string
   floorUnit: number
   mergedFloorMax: number
   maxFloor: number
@@ -33,6 +37,8 @@ export const BUILDINGS: BuildingConfig[] = [
   {
     id: 'samsung',
     name: '삼성전자',
+    code: '005930',
+    ticker: '005930.KS',
     floorUnit: 10_000,
     mergedFloorMax: 5,
     maxFloor: 30, // 평단 31만 원 이상은 옥상 (2단계 확정)
@@ -43,6 +49,8 @@ export const BUILDINGS: BuildingConfig[] = [
   {
     id: 'skhynix',
     name: 'SK하이닉스',
+    code: '000660',
+    ticker: '000660.KS',
     floorUnit: 10_000,
     mergedFloorMax: 100,
     maxFloor: 150, // 평단 151만 원 이상은 옥상 (2단계 확정)

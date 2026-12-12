@@ -5,11 +5,13 @@ import { floorText } from '../lib/floor'
 import { EMOTES, LoungeSession } from '../lib/lounge'
 import { CHAT_MAX } from '../lib/moderation'
 import { entryStartedAt, useApp } from '../store'
-import { LoungeScene, spawnLounge, startLoungeBoarding, walkToBoard, walkToElevator, type LoungeNear } from '../scene/LoungeScene'
+import { LoungeScene, spawnLounge, startLoungeBoarding, walkToBoard, walkToElevator, walkToTv, type LoungeNear } from '../scene/LoungeScene'
 import { leaveBuilding } from './leave'
 import { NewsPanel } from './NewsPanel'
 import { PeoplePanel } from './PeoplePanel'
 import { HeadButton } from './HeadButton'
+import { StockPanel } from './StockPanel'
+import { useQuote } from '../lib/quote'
 
 /**
  * 처음 층에 도착하면 진입부터 걸린 시간을 한 번 기록한다 (게이트: 1분 이내).
@@ -134,6 +136,9 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
   const [peopleOpen, setPeopleOpen] = useState(false)
   const [near, setNear] = useState<LoungeNear>(null)
   const [boardOpen, setBoardOpen] = useState(false)
+  const [stockOpen, setStockOpen] = useState(false)
+  // TV 는 늘 켜져 있으니 1분마다, 자세히 볼 때는 30초마다 받는다 (서버는 30초 캐시)
+  const quote = useQuote(b.ticker, stockOpen ? 30_000 : 60_000)
   const [text, setText] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const [showLog, setShowLog] = useState(false)
@@ -168,6 +173,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
       } else if (e.code === 'KeyE') {
         if (near === 'elevator' && !boarding) backToElevator()
         else if (near === 'board') openBoard()
+        else if (near === 'tv') setStockOpen(true)
       }
     }
     window.addEventListener('keydown', down)
@@ -193,6 +199,8 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
         myId={myId}
         floorLabel={shortLabel}
         newCount={news.unread}
+        tvTitle={b.name}
+        quote={quote.quote}
         session={session}
         onNear={setNear}
         onElevator={() => walkToElevator(backToElevator)}
@@ -244,6 +252,11 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
             층 소식 보기 <kbd>E</kbd>
           </button>
         )}
+        {near === 'tv' && !stockOpen && (
+          <button className="primary near" onClick={() => setStockOpen(true)}>
+            주가 보기 <kbd>E</kbd>
+          </button>
+        )}
         {notice && (
           <p className="error bar-notice" role="alert">
             {notice}
@@ -260,6 +273,9 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
           </button>
           <button className="emote-btn log" aria-expanded={peopleOpen} onClick={() => setPeopleOpen(true)}>
             이웃 {session.peers.size}
+          </button>
+          <button className="emote-btn log" onClick={walkToTv}>
+            주가
           </button>
           <button className="emote-btn news" onClick={walkToBoard}>
             층 소식{news.unread ? <span className="dot-count">{news.unread}</span> : null}
@@ -281,6 +297,8 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
           </button>
         </form>
       </div>
+
+      {stockOpen && <StockPanel b={b} state={quote} onClose={() => setStockOpen(false)} />}
 
       {peopleOpen && <PeoplePanel session={session} onClose={() => setPeopleOpen(false)} />}
 
