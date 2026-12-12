@@ -4,7 +4,8 @@ import { Html } from '@react-three/drei'
 import { CanvasTexture, Group, Object3D, SRGBColorSpace, Vector3 } from 'three'
 import { Prop, hash, type Part } from './lowpoly'
 import { Character, lookOf, useMyLook, type Look } from './Player'
-import { pixelTexture, voxelPlant } from './ElevatorScene'
+import { pixelTexture, voxelPlant } from './voxel'
+import { CAR_STAND_Z, Lift, wallAround } from './Lift'
 import { PEOPLE_SCALE, Person, floorTexture, glassMaterial, lift, swingLimbs } from './LobbyScene'
 import { repeated } from './patterns'
 import { makeNav, type Rect } from './nav'
@@ -42,15 +43,60 @@ const SAGE = '#9cbf86'
 const DARK = '#34373e'
 
 /** 내 캐릭터 상태 (매 프레임 바뀌므로 store 밖) */
-const me = { pos: new Vector3(), yaw: Math.PI / 2, target: null as Vector3 | null, path: [] as Vector3[] }
+const me = {
+  pos: new Vector3(),
+  yaw: Math.PI / 2,
+  target: null as Vector3 | null,
+  path: [] as Vector3[],
+  /** 정해진 길로 걷는 연출 (엘리베이터 타고 내리기). 충돌·입력 무시 */
+  script: null as { pts: Vector3[]; done?: () => void } | null,
+  /** 멈춰 있을 때 돌아볼 방향 */
+  face: null as number | null,
+  /** 엘리베이터 앞에 닿으면 할 일 */
+  then: null as (() => void) | null,
+}
+/** 엘리베이터 문: force 가 있으면 그대로, 없으면 내가 앞에 오면 연다 */
+const loungeLift = { force: null as null | 0 | 1 }
+/** 엘리베이터 벽 앞면 x */
+const LIFT_X = -16
 
 export function spawnLounge() {
-  // 엘리베이터 앞, 다른 사람과 겹치지 않게 조금씩 흩어서
-  me.pos.set(-13.2 + Math.random() * 1.2, 0, LIFT_Z - 0.9 + Math.random() * 1.8)
+  // 엘리베이터 칸 안에서 시작해, 문이 열린 채로 걸어 나온다 (다른 사람과 겹치지 않게 조금씩 흩어서)
+  const jz = (Math.random() - 0.5) * 0.3
+  me.pos.set(LIFT_X + CAR_STAND_Z, 0, LIFT_Z + jz)
   me.yaw = Math.PI / 2
   me.target = null
   me.path = []
+  me.face = null
+  loungeLift.force = 1
+  me.script = {
+    pts: [new Vector3(-13.4 + Math.random() * 0.8, 0, LIFT_Z - 0.9 + Math.random() * 1.8)],
+    done: () => {
+      loungeLift.force = null
+    },
+  }
   view.free = null // 들어올 때는 다시 캐릭터를 따라간다
+}
+
+/** 엘리베이터에 타는 연출: 칸 안으로 걸어 들어가 돌아서고, 문이 닫히면 onDone */
+export function startLoungeBoarding(onDone: () => void) {
+  if (me.script) return
+  me.target = null
+  me.path = []
+  loungeLift.force = 1
+  me.script = {
+    pts: [new Vector3(-14.6, 0, LIFT_Z), new Vector3(LIFT_X + CAR_STAND_Z, 0, LIFT_Z)],
+    done: () => {
+      me.face = Math.PI / 2 // 문 쪽(+x)으로 돌아선다
+      loungeLift.force = 0
+      window.setTimeout(onDone, 1000)
+    },
+  }
+}
+
+function loungeLiftWant() {
+  if (loungeLift.force !== null) return loungeLift.force
+  return me.pos.x < -13.4 && Math.abs(me.pos.z - LIFT_Z) < 1.8 ? 1 : 0
 }
 
 // ---------------------------------------------------------------- 바닥·받침
@@ -87,9 +133,11 @@ const BASE: Part[] = (() => {
 
 const WALLS: Part[] = (() => {
   const parts: Part[] = [
-    { k: 'box', p: [-16.3, H / 2, 0.1], s: [0.6, H, 24.6], c: CREAM },
+    // 엘리베이터 자리는 뚫어 둔다 (문이 열리면 칸 안이 보이게)
+    ...wallAround([LIFT_Z], (a, b) => ({ k: 'box', p: [-16.3, H / 2, (a + b) / 2], s: [0.6, H, b - a], c: CREAM }), -12.2, 12.4),
+    { k: 'box', p: [-16.3, (3.5 + H) / 2, LIFT_Z], s: [0.6, H - 3.5, 2.5], c: CREAM },
     { p: [-16.25, H + 0.18, 0.1], s: [0.95, 0.36, 25], c: TRIM, rad: 0.08 },
-    { k: 'box', p: [-15.97, 0.16, 0.1], s: [0.08, 0.32, 24], c: SKIRT },
+    ...wallAround([LIFT_Z], (a, b) => ({ k: 'box', p: [-15.97, 0.16, (a + b) / 2], s: [0.08, 0.32, b - a], c: SKIRT }), -11.9, 12.1),
     { k: 'box', p: [0.15, H / 2, -12.3], s: [32.9, H, 0.6], c: CREAM },
     { p: [0.1, H + 0.18, -12.25], s: [33.4, 0.36, 0.95], c: TRIM, rad: 0.08 },
     { k: 'box', p: [0.15, 0.16, -11.97], s: [32, 0.32, 0.08], c: SKIRT },
@@ -156,8 +204,6 @@ const LEFT: Part[] = (() => {
     { p: [-15.85, 1.86, LIFT_Z - 1.42], s: [0.42, 3.72, 0.46], c: STEEL, rad: 0.05 },
     { p: [-15.85, 1.86, LIFT_Z + 1.42], s: [0.42, 3.72, 0.46], c: STEEL, rad: 0.05 },
     { p: [-15.85, 3.86, LIFT_Z], s: [0.42, 0.5, 3.3], c: STEEL, rad: 0.05 },
-    { k: 'box', p: [-15.93, 1.72, LIFT_Z - 0.61], s: [0.08, 3.44, 1.2], c: '#cfd3d8' },
-    { k: 'box', p: [-15.93, 1.72, LIFT_Z + 0.61], s: [0.08, 3.44, 1.2], c: '#cfd3d8' },
     { p: [-15.92, 4.55, LIFT_Z], s: [0.14, 0.8, 1.2], c: '#24262b', rad: 0.06 },
     { p: [-15.95, 1.6, LIFT_Z + 1.98], s: [0.08, 0.7, 0.34], c: STEEL, rad: 0.04 },
   )
@@ -377,13 +423,19 @@ function nearOf(p: Vector3): LoungeNear {
 const loungeTarget = () => (me.path.length ? me.path[me.path.length - 1] : me.target)
 
 export function walkTo(x: number, z: number) {
+  if (me.script) return // 엘리베이터 연출 중에는 움직이지 않는다
+  me.then = null
   const to = new Vector3(x, 0, z)
   nav.resolve(to)
   me.path = nav.findPath(me.pos, to)
   me.target = me.path.shift() ?? null
 }
 export const walkToBoard = () => walkTo(-13.6, (BOARD.z0 + BOARD.z1) / 2)
-export const walkToElevator = () => walkTo(-14.2, LIFT_Z)
+/** 엘리베이터 앞까지 걸어간다. onArrive 가 있으면 도착하는 대로 실행 (타기) */
+export const walkToElevator = (onArrive?: () => void) => {
+  walkTo(-14.2, LIFT_Z)
+  me.then = onArrive ?? null
+}
 
 // ---------------------------------------------------------------- 시장 뉴스 TV 화면
 
@@ -587,7 +639,26 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
     before.copy(pos)
     let moving = false
     const { x: kx, z: kz } = player.keys
-    if (kx || kz) {
+    const sc = me.script
+    if (sc) {
+      // 엘리베이터 타고 내리는 연출: 정해진 점을 따라 천천히 (벽·문 충돌 무시)
+      tmp.subVectors(sc.pts[0], pos)
+      tmp.y = 0
+      const d = tmp.length()
+      if (d < 0.05) {
+        sc.pts.shift()
+        if (!sc.pts.length) {
+          me.script = null
+          sc.done?.()
+        }
+      } else {
+        tmp.divideScalar(d)
+        pos.addScaledVector(tmp, Math.min(d, 3.2 * dt))
+        moving = true
+      }
+    } else if (kx || kz) {
+      me.face = null
+      me.then = null
       me.target = null
       me.path = []
       camera.getWorldDirection(fwd)
@@ -598,6 +669,7 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
       pos.addScaledVector(tmp, 4.6 * dt)
       moving = true
     } else if (me.target) {
+      me.face = null
       tmp.subVectors(me.target, pos)
       tmp.y = 0
       const d = tmp.length()
@@ -608,7 +680,8 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
         moving = true
       }
     }
-    nav.resolve(pos)
+    if (!sc) nav.resolve(pos)
+    if (!moving && me.face !== null) me.yaw += Math.atan2(Math.sin(me.face - me.yaw), Math.cos(me.face - me.yaw)) * Math.min(1, dt * 8)
     if (moving && me.target && pos.distanceToSquared(before) < 1e-6) {
       me.target = null
       me.path = []
@@ -626,6 +699,11 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
     if (near !== lastNear.current) {
       lastNear.current = near
       onNear(near)
+    }
+    if (me.then && !me.target && !me.script) {
+      const f = me.then
+      me.then = null
+      if (near === 'elevator') f()
     }
   })
 
@@ -744,6 +822,7 @@ export function LoungeScene({
       <mesh position={[16, 0.66, 0]} material={glassMaterial}>
         <boxGeometry args={[0.04, 1.1, 24]} />
       </mesh>
+      <Lift position={[LIFT_X, 0, LIFT_Z]} rotationY={Math.PI / 2} want={loungeLiftWant} initialOpen={loungeLift.force === 1} onClick={toLift} />
       {/* 엘리베이터 층 표시 + 누르면 엘리베이터로 */}
       <mesh position={[-15.84, 4.55, LIFT_Z]} rotation={[0, Math.PI / 2, 0]} onClick={toLift}>
         <planeGeometry args={[1.0, 0.66]} />

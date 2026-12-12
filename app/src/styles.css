@@ -417,19 +417,6 @@ button.small {
 }
 
 /* 엘리베이터: 위는 3D 엘리베이터(키패드 포함), 아래는 따뜻한 크림색 안내 카드 */
-.elevator-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  background: #2a2520;
-}
-/* 3D 장면은 화면 전체, 아래 시트는 그 위에 겹친다 (장면은 시트 위 영역에 맞춰 잡는다) */
-.elevator-3d {
-  position: absolute;
-  inset: 0;
-}
 .elevator-head {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));
@@ -1265,4 +1252,104 @@ button.small {
 }
 .card.warm .primary.danger {
   background: #c0392b;
+}
+
+/* 엘리베이터를 타고 내릴 때 화면을 잠깐 덮는다 */
+.fade-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #1f1a15;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.36s ease;
+}
+.fade-cover.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 안내원 머리 위 말풍선 (입주 전) */
+.desk-bubble {
+  position: relative;
+  min-height: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #fffaf0;
+  color: #8a4a22;
+  font-weight: 800;
+  font-size: 14px;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px #b85c2c, 0 6px 16px #0003;
+  cursor: pointer;
+  animation: bob 1.6s ease-in-out infinite;
+}
+.desk-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: #fffaf0;
+  box-shadow: 2px 2px 0 #b85c2c;
+  transform: translateX(-50%) rotate(45deg);
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+/* 안내 데스크 대화 창 */
+.desk-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.desk-speech {
+  flex: 1;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f6ead6;
+  color: #5b3f24;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.desk-speech strong {
+  display: block;
+  font-size: 12px;
+  color: #9a4f22;
+}
+.desk-close {
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: #f1e4cc;
+  color: #5b3f24;
+  font-size: 16px;
+  cursor: pointer;
+}
+.desk-info {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: #5b3f24;
+}
+.desk-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.desk-floors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }

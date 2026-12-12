@@ -5,8 +5,8 @@ import { floorText } from '../lib/floor'
 import { EMOTES, LoungeSession } from '../lib/lounge'
 import { CHAT_MAX } from '../lib/moderation'
 import { entryStartedAt, useApp } from '../store'
-import { LoungeScene, spawnLounge, walkToElevator, type LoungeNear } from '../scene/LoungeScene'
-import { leaveBuilding } from './Elevator'
+import { LoungeScene, spawnLounge, startLoungeBoarding, walkToElevator, type LoungeNear } from '../scene/LoungeScene'
+import { leaveBuilding } from './leave'
 import { NewsPanel } from './NewsPanel'
 import { PeoplePanel } from './PeoplePanel'
 import { HeadButton } from './HeadButton'
@@ -87,7 +87,13 @@ function useFloorNews(b: BuildingConfig, floor: number, session: LoungeSession) 
 function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
   const session0 = useApp((s) => s.session)
   const nickname = useApp((s) => s.nickname) ?? ''
-  const backToElevator = useApp((s) => s.backToElevator)
+  const toLobby = useApp((s) => s.toLobby)
+  const [boarding, setBoarding] = useState(false)
+  /** 엘리베이터 타기: 칸 안으로 걸어 들어가 문이 닫히면 1층 로비로 */
+  const backToElevator = useCallback(() => {
+    setBoarding(true)
+    startLoungeBoarding(toLobby)
+  }, [toLobby])
   const status = useApp((s) => s.status)
   const setCrisis = useApp((s) => s.setCrisis)
   const restricted = !!status.restricted_until
@@ -160,13 +166,13 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
         e.preventDefault()
         input.current?.focus()
       } else if (e.code === 'KeyE') {
-        if (near === 'elevator') backToElevator()
+        if (near === 'elevator' && !boarding) backToElevator()
         else if (near === 'board') openBoard()
       }
     }
     window.addEventListener('keydown', down)
     return () => window.removeEventListener('keydown', down)
-  }, [near, backToElevator, openBoard])
+  }, [near, backToElevator, openBoard, boarding])
 
   const send = (e: React.FormEvent) => {
     e.preventDefault()
@@ -190,7 +196,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
         session={session}
         onNear={setNear}
         onOpenBoard={openBoard}
-        onElevator={walkToElevator}
+        onElevator={() => walkToElevator(backToElevator)}
       />
 
       <header className="elevator-head">
@@ -201,10 +207,10 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
           </span>
         </span>
         <span className="head-actions">
-          <HeadButton icon="lift" tone="lift" onClick={backToElevator}>
+          <HeadButton icon="lift" tone="lift" onClick={() => walkToElevator(backToElevator)} disabled={boarding}>
             엘리베이터
           </HeadButton>
-          <HeadButton icon="exit" tone="out" onClick={() => leaveBuilding(b)}>
+          <HeadButton icon="exit" tone="out" onClick={() => leaveBuilding(b)} disabled={boarding}>
             건물 나가기
           </HeadButton>
         </span>
@@ -229,9 +235,9 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
       )}
 
       <div className="lounge-bar">
-        {near === 'elevator' && (
+        {near === 'elevator' && !boarding && (
           <button className="primary near" onClick={backToElevator}>
-            엘리베이터 타기 <kbd>E</kbd>
+            엘리베이터 타기 · 로비 <kbd>E</kbd>
           </button>
         )}
         {near === 'board' && !boardOpen && (

@@ -6,7 +6,6 @@ import { Hud } from './ui/Hud'
 import { LoginScreen } from './ui/LoginScreen'
 import { NicknameGate } from './ui/NicknameGate'
 import { GuestEntry } from './ui/GuestEntry'
-import { Elevator } from './ui/Elevator'
 import { Lobby } from './ui/Lobby'
 import { FloorScreen } from './ui/FloorScreen'
 import { ModelViewer } from './scene/ModelViewer'
@@ -58,10 +57,16 @@ function Main() {
       <World nickname={nickname} />
       <Hud nickname={nickname} />
       <Lobby />
-      <Elevator />
+      <FadeCover />
       <FloorScreen />
     </>
   )
+}
+
+/** 엘리베이터를 타고 내릴 때 화면을 잠깐 덮는다 */
+function FadeCover() {
+  const on = useApp((s) => s.fading)
+  return <div className={`fade-cover ${on ? 'on' : ''}`} aria-hidden="true" />
 }
 
 export default function App() {
