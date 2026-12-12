@@ -623,6 +623,9 @@ export { swingLimbs }
 
 export const glassMaterial = new MeshLambertMaterial({ color: '#cfeaf7', transparent: true, opacity: 0.3, depthWrite: false })
 
+/** 문짝은 벽 두께 안쪽에 둔다: 열리면 양옆 벽 속으로 들어가 사라진다 */
+const DOOR_Z = -10.2
+
 /** 엘리베이터 문: 사람이 앞에 오면 양쪽으로 열린다 */
 function ElevatorDoors({ ex, onClick }: { ex: number; onClick: (e: ThreeEvent<MouseEvent>) => void }) {
   const left = useRef<Group>(null)
@@ -647,10 +650,10 @@ function ElevatorDoors({ ex, onClick }: { ex: number; onClick: (e: ThreeEvent<Mo
   })
   return (
     <group onClick={onClick}>
-      <group ref={left} position={[ex - 0.61, 0, -9.93]}>
+      <group ref={left} position={[ex - 0.61, 0, DOOR_Z]}>
         <Prop id="lobby:leaf" parts={leaf} shadow={false} />
       </group>
-      <group ref={right} position={[ex + 0.61, 0, -9.93]}>
+      <group ref={right} position={[ex + 0.61, 0, DOOR_Z]}>
         <Prop id="lobby:leaf" parts={leaf} shadow={false} />
       </group>
       {/* 층 표시등: 주황 픽셀 글씨 */}
