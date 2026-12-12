@@ -5,7 +5,7 @@ import { floorText } from '../lib/floor'
 import { EMOTES, LoungeSession } from '../lib/lounge'
 import { CHAT_MAX } from '../lib/moderation'
 import { entryStartedAt, useApp } from '../store'
-import { LoungeScene, spawnLounge, startLoungeBoarding, walkToElevator, type LoungeNear } from '../scene/LoungeScene'
+import { LoungeScene, spawnLounge, startLoungeBoarding, walkToBoard, walkToElevator, type LoungeNear } from '../scene/LoungeScene'
 import { leaveBuilding } from './leave'
 import { NewsPanel } from './NewsPanel'
 import { PeoplePanel } from './PeoplePanel'
@@ -195,7 +195,6 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
         newCount={news.unread}
         session={session}
         onNear={setNear}
-        onOpenBoard={openBoard}
         onElevator={() => walkToElevator(backToElevator)}
       />
 
@@ -262,7 +261,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
           <button className="emote-btn log" aria-expanded={peopleOpen} onClick={() => setPeopleOpen(true)}>
             이웃 {session.peers.size}
           </button>
-          <button className="emote-btn news" onClick={openBoard}>
+          <button className="emote-btn news" onClick={walkToBoard}>
             층 소식{news.unread ? <span className="dot-count">{news.unread}</span> : null}
           </button>
         </div>
