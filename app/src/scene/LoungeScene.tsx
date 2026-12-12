@@ -49,7 +49,7 @@ const me = {
   target: null as Vector3 | null,
   path: [] as Vector3[],
   /** 정해진 길로 걷는 연출 (엘리베이터 타고 내리기). 충돌·입력 무시 */
-  script: null as { pts: Vector3[]; done?: () => void } | null,
+  script: null as { pts: Vector3[]; done?: () => void; stay?: boolean } | null,
   /** 멈춰 있을 때 돌아볼 방향 */
   face: null as number | null,
   /** 엘리베이터 앞에 닿으면 할 일 */
@@ -86,10 +86,11 @@ export function startLoungeBoarding(onDone: () => void) {
   loungeLift.force = 1
   me.script = {
     pts: [new Vector3(-14.6, 0, LIFT_Z), new Vector3(LIFT_X + CAR_STAND_Z, 0, LIFT_Z)],
+    stay: true, // 탄 뒤에는 칸 안에 머문다 (층 이동까지)
     done: () => {
       me.face = Math.PI / 2 // 문 쪽(+x)으로 돌아선다
       loungeLift.force = 0
-      window.setTimeout(onDone, 1000)
+      window.setTimeout(onDone, 900)
     },
   }
 }
@@ -642,13 +643,16 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
     const sc = me.script
     if (sc) {
       // 엘리베이터 타고 내리는 연출: 정해진 점을 따라 천천히 (벽·문 충돌 무시)
-      tmp.subVectors(sc.pts[0], pos)
+      const to = sc.pts[0]
+      if (to) tmp.subVectors(to, pos)
       tmp.y = 0
-      const d = tmp.length()
-      if (d < 0.05) {
+      const d = to ? tmp.length() : 0
+      if (!to) {
+        // 칸 안에 탄 채로 그대로 (벽 충돌로 밀려 나오지 않게)
+      } else if (d < 0.05) {
         sc.pts.shift()
         if (!sc.pts.length) {
-          me.script = null
+          if (!sc.stay) me.script = null
           sc.done?.()
         }
       } else {
