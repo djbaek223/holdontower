@@ -13,7 +13,7 @@ import { textTexture } from './textTexture'
  * 마을과 같은 로우폴리 도형(lowpoly.tsx)과 따뜻한 조명을 쓴다.
  */
 
-export type KeyState = { floor: number; label: string; current: boolean; base: boolean; aria: string }
+export type KeyState = { floor: number; label: string; current: boolean; base: boolean; aria: string; disabled?: boolean }
 
 // ---------- 치수 (z = 0 이 앞벽 면) ----------
 const PANEL = { x: 0.45, y: 2.05, w: 1.45, h: 2.6 }
@@ -323,7 +323,7 @@ function Keypad({
         <Html key={k.floor} position={place(i)} center zIndexRange={[5, 0]}>
           <button
             className={`lift-key ${k.current ? 'current' : ''} ${k.base ? 'base' : ''}`}
-            disabled={disabled}
+            disabled={disabled || k.disabled}
             onClick={() => onPress(k.floor)}
             aria-label={k.aria}
             aria-pressed={k.current}
@@ -348,13 +348,22 @@ function Keypad({
 
 // ---------- 카메라 ----------
 
+export type SheetInset = { bottom: number; right: number }
+const NO_INSET: SheetInset = { bottom: 0, right: 0 }
+
 /** 조작반을 가까이서 오른쪽에서 비스듬히. 세로 화면은 조작반 위주로 */
-function CameraFit({ riding }: { riding: boolean }) {
+function CameraFit({ riding, inset }: { riding: boolean; inset: SheetInset }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera
   const size = useThree((s) => s.size)
   const base = useRef({ x: 0, y: 2, z: 4 })
   useEffect(() => {
-    const aspect = size.width / size.height
+    // 시트가 덮는 부분(아래 또는 오른쪽)을 뺀 영역에 맞춰 화면을 잡고, 캔버스는 시트 뒤까지 그린다
+    const visW = Math.max(160, size.width - inset.right)
+    const visH = Math.max(120, size.height - inset.bottom)
+    const aspect = visW / visH
+    camera.aspect = aspect
+    camera.setViewOffset(visW, visH, 0, 0, size.width, size.height)
+    camera.updateProjectionMatrix()
     const tan = Math.tan((camera.fov * Math.PI) / 360)
     const portrait = aspect < 0.95
     const x0 = portrait ? PANEL.x - PANEL.w / 2 - 0.25 : DOOR.x0 + 0.4
@@ -366,7 +375,7 @@ function CameraFit({ riding }: { riding: boolean }) {
     base.current = { x: cx + 0.45, y: 2.0, z: d }
     camera.position.set(base.current.x, base.current.y, d)
     camera.lookAt(cx - 0.1, 1.95, 0)
-  }, [camera, size])
+  }, [camera, size, inset.right, inset.bottom])
   useFrame(({ clock }) => {
     camera.position.y = base.current.y + (riding ? Math.sin(clock.elapsedTime * 38) * 0.005 : 0)
   })
@@ -385,6 +394,7 @@ export function ElevatorScene({
   onPress,
   onOpenDoors,
   onCloseDoors,
+  inset = NO_INSET,
 }: {
   /** 표시등 화살표 */
   arrow: Arrow
@@ -401,6 +411,8 @@ export function ElevatorScene({
   onPress: (floor: number) => void
   onOpenDoors: () => void
   onCloseDoors: () => void
+  /** 화면 아래·오른쪽을 덮는 시트 크기(px): 남은 영역에 맞춰 장면을 잡는다 */
+  inset?: SheetInset
 }) {
   return (
     <Canvas dpr={[1, 1.75]} camera={{ fov: 42, near: 0.05, far: 40, position: [0, 2, 4] }} gl={{ antialias: true }}>
@@ -409,7 +421,7 @@ export function ElevatorScene({
       <directionalLight position={[3, 5, 5]} intensity={1.1} color="#fff1d8" />
       <pointLight position={[0.8, 3.2, 1.6]} intensity={5} distance={7} color="#ffe2b0" />
       <pointLight position={[LOBBY_CX, 3, -2.2]} intensity={4} distance={6} color="#fff4dc" />
-      <CameraFit riding={moving !== 0} />
+      <CameraFit riding={moving !== 0} inset={inset} />
       <Prop id="elevator-cabin-v2" parts={CABIN} glow={CABIN_LIGHTS} shadow={false} />
       <Beyond open={doorsOpen} moving={moving} lobbyLabel={lobbyLabel} />
       <Doors open={doorsOpen} />

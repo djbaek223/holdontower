@@ -425,10 +425,10 @@ button.small {
   flex-direction: column;
   background: #2a2520;
 }
+/* 3D 장면은 화면 전체, 아래 시트는 그 위에 겹친다 (장면은 시트 위 영역에 맞춰 잡는다) */
 .elevator-3d {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
 }
 .elevator-head {
   position: absolute;
@@ -499,7 +499,10 @@ button.small {
   flex: none;
 }
 .elevator-sheet {
-  position: relative;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 25;
   width: min(520px, 100%);
   margin: 0 auto;
@@ -691,6 +694,19 @@ button.small {
 }
 
 /* 엘리베이터·도착 화면은 마을과 같은 따뜻한 톤의 주요 버튼 (흰 글자 대비 4.5:1 이상) */
+/* 가로 화면: 시트를 오른쪽 카드로 띄워 엘리베이터 장면이 화면 높이를 다 쓰게 */
+@media (orientation: landscape) and (min-width: 760px) {
+  .elevator-sheet {
+    left: auto;
+    right: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: min(400px, 40vw);
+    margin: 0;
+    border-radius: 22px;
+    max-height: calc(100dvh - 90px);
+    padding-bottom: 18px;
+  }
+}
 .elevator-sheet .primary,
 .card.warm .primary,
 .floor-screen .primary {
