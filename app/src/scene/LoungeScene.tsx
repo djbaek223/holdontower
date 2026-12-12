@@ -748,7 +748,6 @@ export function LoungeScene({
   newCount,
   session,
   onNear,
-  onOpenBoard,
   onElevator,
 }: {
   nickname: string
@@ -757,7 +756,6 @@ export function LoungeScene({
   newCount: number
   session: LoungeSession
   onNear: (n: LoungeNear) => void
-  onOpenBoard: () => void
   onElevator: () => void
 }) {
   const floorTex = useMemo(() => repeated(floorTexture(), (ROOM.x1 - ROOM.x0 + 0.6) / 8, (ROOM.z1 - ROOM.z0) / 8), [])
@@ -774,8 +772,7 @@ export function LoungeScene({
   const board = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta, roomGesture)) return
     e.stopPropagation()
-    walkToBoard()
-    onOpenBoard()
+    walkToBoard() // 게시판 앞까지 걸어간다. 도착하면 '층 소식 보기' 버튼이 나온다
   }
   const toLift = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta, roomGesture)) return
@@ -837,7 +834,7 @@ export function LoungeScene({
       </mesh>
       {/* 게시판 새 소식 표시 */}
       <Html position={[-15.6, 4.95, zc]} center zIndexRange={[11, 0]}>
-        <button className={`board-tag ${newCount ? 'new' : ''}`} onClick={onOpenBoard}>
+        <button className={`board-tag ${newCount ? 'new' : ''}`} onClick={walkToBoard}>
           층 소식{newCount ? ` · 새 글 ${newCount}` : ''}
         </button>
       </Html>
