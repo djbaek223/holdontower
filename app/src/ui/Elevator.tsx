@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { getBuilding, type BuildingConfig } from '../config/buildings'
 import { api, type Residency } from '../lib/api'
 import { calcFloor, floorButtons, floorNumber, floorText, parsePrice, reachableFloors } from '../lib/floor'
-import { ElevatorScene, type KeyState } from '../scene/ElevatorScene'
+import { ElevatorScene, type KeyState, type SheetInset } from '../scene/ElevatorScene'
 import { player, useApp } from '../store'
 import { entrancePoint } from '../scene/layout'
 import { HeadButton } from './HeadButton'
@@ -73,6 +73,29 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
   const [busy, setBusy] = useState(false)
   const { display, setDisplay, dir, ride } = useRide(b)
   const [doorsOpen, setDoorsOpen] = useState(true)
+  /** 평단가 입력 중 미리 계산한 층: 입주 전에도 키패드에 그 층 주변 버튼을 보여준다 */
+  const [preview, setPreview] = useState<number | null>(null)
+  /** 시트가 덮는 크기: 세로 화면은 아래, 가로 화면은 오른쪽. 3D 장면은 남은 영역에 맞춘다 */
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const [inset, setInset] = useState<SheetInset>({ bottom: 0, right: 0 })
+  useEffect(() => {
+    const el = sheetRef.current
+    if (!el) return
+    const measure = () => {
+      const r = el.getBoundingClientRect()
+      const side = r.width < window.innerWidth * 0.6 && r.top > 0 && r.left > window.innerWidth / 2
+      const next = side ? { bottom: 0, right: Math.round(window.innerWidth - r.left) } : { bottom: Math.round(r.height), right: 0 }
+      setInset((p) => (p.bottom === next.bottom && p.right === next.right ? p : next))
+    }
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    window.addEventListener('resize', measure)
+    measure()
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -134,29 +157,36 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
     }
   }
 
-  const reachable = useMemo(() => (res ? reachableFloors(res.baseFloor, b) : []), [res, b])
+  // 평단가 입력 중이면 입력한 값의 층, 아니면 입주한 평단가 층 기준. 둘 다 없으면 맨 아래 층부터
+  const baseFloor = (phase === 'price' ? preview : null) ?? res?.baseFloor ?? preview ?? floorButtons(b)[0]
+  const reachable = useMemo(() => {
+    const r = reachableFloors(baseFloor, b)
+    return r.length ? r : reachableFloors(floorButtons(b)[0], b)
+  }, [baseFloor, b])
   const keys: KeyState[] = useMemo(
-    () =>
-      res
-        ? [
-            ...[...reachable].reverse().map((f) => ({
-              floor: f,
-              label: floorText(f, b, { short: true }),
-              current: f === res.floor,
-              base: f === res.baseFloor,
-              aria: `${floorText(f, b)}${f === res.floor ? ', 지금 내 층' : ''}${f === res.baseFloor ? ', 평단가 층' : ''}`,
-            })),
-            // 로비 버튼: 이동 횟수를 쓰지 않고 1층 로비로 내려간다
-            { floor: LOBBY, label: 'L', current: false, base: false, aria: '로비' },
-          ]
-        : [],
-    [res, reachable, b],
+    () => [
+      ...[...reachable].reverse().map((f) => ({
+        floor: f,
+        label: floorText(f, b, { short: true }),
+        current: f === res?.floor,
+        base: f === baseFloor,
+        aria: `${floorText(f, b)}${f === res?.floor ? ', 지금 내 층' : ''}${f === baseFloor ? ', 평단가 층' : ''}`,
+        // 평단가를 입력하기 전(또는 다시 입력하는 중)에는 층 버튼은 보기만
+        disabled: !res || phase !== 'panel',
+      })),
+      // 로비 버튼: 이동 횟수를 쓰지 않고 1층 로비로 내려간다 (입주 전에도 누를 수 있다)
+      { floor: LOBBY, label: 'L', current: false, base: false, aria: '로비' },
+    ],
+    [res, reachable, b, baseFloor, phase],
   )
   const pick = (f: number) => {
-    if (!res) return
     setError(null)
-    if (f === LOBBY) go(display ?? res.floor, LOBBY)
-    else if (f === res.floor) go(res.floor, f)
+    if (f === LOBBY) {
+      go(display ?? res?.floor ?? 1, LOBBY)
+      return
+    }
+    if (!res) return
+    if (f === res.floor) go(res.floor, f)
     else if (res.movesLeft < 1) setError('오늘은 이미 엘리베이터로 이동했어요. 내일 다시 이동할 수 있어요.')
     else setConfirm(f)
   }
@@ -170,8 +200,9 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
           lobbyLabel={display !== null && display !== LOBBY ? floorText(display, b).replace(/ \(.*\)/, '') : '로비'}
           doorsOpen={doorsOpen}
           moving={dir}
-          keys={phase === 'price' ? [] : keys}
-          keysDisabled={phase !== 'panel' || busy || confirm !== null}
+          keys={phase === 'loading' ? [] : keys}
+          keysDisabled={phase === 'riding' || busy || confirm !== null}
+          inset={inset}
           doorsDisabled={phase === 'riding' || phase === 'loading' || confirm !== null}
           onPress={pick}
           onOpenDoors={() => setDoorsOpen(true)}
@@ -188,10 +219,10 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
         </p>
       </div>
 
-      <div className="elevator-sheet">
+      <div className="elevator-sheet" ref={sheetRef}>
         {phase === 'loading' && <p className="sub center">입주 정보를 확인하는 중…</p>}
         {phase === 'price' && (
-          <PriceForm b={b} resident={res} busy={busy} onSubmit={submitPrice} onCancel={res ? () => setPhase('panel') : undefined} />
+          <PriceForm b={b} resident={res} busy={busy} onPreview={setPreview} onSubmit={submitPrice} onCancel={res ? () => setPhase('panel') : undefined} />
         )}
         {phase === 'panel' && res && (
           <div className="panel">
@@ -240,12 +271,14 @@ function PriceForm({
   b,
   resident,
   busy,
+  onPreview,
   onSubmit,
   onCancel,
 }: {
   b: BuildingConfig
   resident: Residency | null
   busy: boolean
+  onPreview: (floor: number | null) => void
   onSubmit: (price: number) => void
   onCancel?: () => void
 }) {
@@ -253,6 +286,7 @@ function PriceForm({
   const price = parsePrice(input)
   const valid = price !== null && price > 0 && price <= 1e11
   const preview = valid ? floorNumber(calcFloor(price, b), b) : null
+  useEffect(() => onPreview(preview), [preview, onPreview])
 
   return (
     <form
