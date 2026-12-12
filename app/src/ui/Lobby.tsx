@@ -3,6 +3,7 @@ import { getBuilding, type BuildingConfig } from '../config/buildings'
 import { useApp } from '../store'
 import { LobbyScene, spawnLobby, walkToElevator, type LobbyAction, type LobbyNear } from '../scene/LobbyScene'
 import { leaveBuilding } from './Elevator'
+import { HeadButton } from './HeadButton'
 
 /** 빌딩에 들어오면 먼저 1층 로비. 엘리베이터 앞까지 걸어가서 탄다 */
 export function Lobby() {
@@ -44,9 +45,9 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
       <LobbyScene building={b.id} nickname={nickname} onNear={setNear} onAction={act} />
       <header className="elevator-head">
         <span className="chip">{b.name} · 1층 로비</span>
-        <button className="chip button" onClick={() => leaveBuilding(b)}>
+        <HeadButton icon="exit" tone="out" onClick={() => leaveBuilding(b)}>
           건물 나가기
-        </button>
+        </HeadButton>
       </header>
       <p className="hint lobby-hint">
         <span className="fine">바닥을 클릭해 이동 · 휠 줌 · WASD/화살표 · 엘리베이터 앞에서 E</span>

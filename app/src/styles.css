@@ -454,6 +454,50 @@ button.small {
   min-height: 36px;
   border: 0;
 }
+/* 상단 이동 버튼: 정보 칩(연한 크림)과 달리 진한 색·아이콘·아래 그림자로 눌리는 버튼처럼 */
+.head-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px 0 11px;
+  border-radius: 12px;
+  border: 2px solid #ffffffcc;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.head-btn.out {
+  background: #4a3424;
+  color: #fff6e6;
+  box-shadow: 0 3px 0 #2a1d14, 0 6px 14px #0004;
+}
+.head-btn.lift {
+  background: #b85c2c;
+  color: #fff6e6;
+  box-shadow: 0 3px 0 #7a3a1a, 0 6px 14px #0004;
+}
+.head-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #2a1d14, 0 3px 8px #0003;
+}
+.head-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.head-btn:focus-visible {
+  outline: 3px solid #ffb020;
+  outline-offset: 2px;
+}
+.head-btn-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
 .elevator-sheet {
   position: relative;
   z-index: 25;
@@ -1081,6 +1125,16 @@ button.small {
   }
   .head-actions .chip {
     font-size: 12px;
+  }
+  .head-btn {
+    min-height: 36px;
+    font-size: 12px;
+    padding: 0 10px 0 8px;
+    gap: 4px;
+  }
+  .head-btn-icon {
+    width: 15px;
+    height: 15px;
   }
 }
 

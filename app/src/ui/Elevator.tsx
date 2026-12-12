@@ -5,8 +5,15 @@ import { calcFloor, floorButtons, floorNumber, floorText, parsePrice, reachableF
 import { ElevatorScene, type KeyState } from '../scene/ElevatorScene'
 import { player, useApp } from '../store'
 import { entrancePoint } from '../scene/layout'
+import { HeadButton } from './HeadButton'
 
 type Phase = 'loading' | 'price' | 'panel' | 'riding'
+
+/** 키패드의 로비 버튼 (층 번호 대신 쓰는 값) */
+const LOBBY = 0
+
+/** 표시등·버튼 글자: 로비는 L */
+const keyText = (f: number, b: BuildingConfig) => (f === LOBBY ? 'L' : floorText(f, b, { short: true }))
 
 /** 건물을 나가 정문 앞 거리로 */
 export function leaveBuilding(b: BuildingConfig) {
@@ -24,7 +31,7 @@ function useRide(b: BuildingConfig) {
 
   const ride = (from: number, to: number) =>
     new Promise<void>((resolve) => {
-      const buttons = floorButtons(b)
+      const buttons = [LOBBY, ...floorButtons(b)]
       let i = Math.max(0, buttons.indexOf(from))
       const j = Math.max(0, buttons.indexOf(to))
       const step = j >= i ? 1 : -1
@@ -87,7 +94,7 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
     }
   }, [b.id, setDisplay])
 
-  /** 문 닫힘 → 층 이동 → 문 열림 → 층 화면 */
+  /** 문 닫힘 → 층 이동 → 문 열림 → 층 화면 (로비면 로비로 내린다) */
   const go = async (from: number, to: number) => {
     setPhase('riding')
     setDoorsOpen(false)
@@ -95,7 +102,8 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
     await ride(from, to)
     setDoorsOpen(true) // 문이 열리고 도착한 층 로비가 보인다
     await new Promise((r) => setTimeout(r, 1100))
-    arrive(to)
+    if (to === LOBBY) toLobby()
+    else arrive(to)
   }
 
   const submitPrice = async (price: number) => {
@@ -130,20 +138,25 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
   const keys: KeyState[] = useMemo(
     () =>
       res
-        ? [...reachable].reverse().map((f) => ({
-            floor: f,
-            label: floorText(f, b, { short: true }),
-            current: f === res.floor,
-            base: f === res.baseFloor,
-            aria: `${floorText(f, b)}${f === res.floor ? ', 지금 내 층' : ''}${f === res.baseFloor ? ', 평단가 층' : ''}`,
-          }))
+        ? [
+            ...[...reachable].reverse().map((f) => ({
+              floor: f,
+              label: floorText(f, b, { short: true }),
+              current: f === res.floor,
+              base: f === res.baseFloor,
+              aria: `${floorText(f, b)}${f === res.floor ? ', 지금 내 층' : ''}${f === res.baseFloor ? ', 평단가 층' : ''}`,
+            })),
+            // 로비 버튼: 이동 횟수를 쓰지 않고 1층 로비로 내려간다
+            { floor: LOBBY, label: 'L', current: false, base: false, aria: '로비' },
+          ]
         : [],
     [res, reachable, b],
   )
   const pick = (f: number) => {
     if (!res) return
     setError(null)
-    if (f === res.floor) go(res.floor, f)
+    if (f === LOBBY) go(display ?? res.floor, LOBBY)
+    else if (f === res.floor) go(res.floor, f)
     else if (res.movesLeft < 1) setError('오늘은 이미 엘리베이터로 이동했어요. 내일 다시 이동할 수 있어요.')
     else setConfirm(f)
   }
@@ -153,8 +166,8 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
       <div className="elevator-3d">
         <ElevatorScene
           arrow={dir > 0 ? '▲' : dir < 0 ? '▼' : ''}
-          label={display ? floorText(display, b, { short: true }) : '--'}
-          lobbyLabel={display ? floorText(display, b).replace(/ \(.*\)/, '') : '로비'}
+          label={display !== null ? keyText(display, b) : '--'}
+          lobbyLabel={display !== null && display !== LOBBY ? floorText(display, b).replace(/ \(.*\)/, '') : '로비'}
           doorsOpen={doorsOpen}
           moving={dir}
           keys={phase === 'price' ? [] : keys}
@@ -166,12 +179,12 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
         />
         <header className="elevator-head">
           <span className="chip">{b.name} 엘리베이터</span>
-          <button className="chip button" onClick={toLobby} disabled={phase === 'riding'}>
+          <HeadButton icon="exit" tone="out" onClick={toLobby} disabled={phase === 'riding'}>
             로비로 내리기
-          </button>
+          </HeadButton>
         </header>
         <p className="sr-only" aria-live="polite">
-          {display ? `현재 ${floorText(display, b)}` : ''}
+          {display !== null ? `현재 ${display === LOBBY ? '로비' : floorText(display, b)}` : ''}
         </p>
       </div>
 
@@ -186,7 +199,7 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
               내 층으로 가기 · {floorText(res.floor, b)}
             </button>
             <p className="moves">
-              키패드에서 층을 고르면 이동해요 · 오늘 남은 이동 <strong>{res.movesLeft}회</strong>
+              키패드에서 층을 고르면 이동해요 · L은 로비 · 오늘 남은 이동 <strong>{res.movesLeft}회</strong>
             </p>
             <p className="legend">
               <span className="dot current" /> 지금 내 층 <span className="dot base" /> 평단가 층 · 평단가 층 위아래 5칸까지
