@@ -1336,20 +1336,3 @@ button.small {
   font-size: 16px;
   cursor: pointer;
 }
-.desk-info {
-  margin: 0;
-  text-align: center;
-  font-size: 14px;
-  color: #5b3f24;
-}
-.desk-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.desk-floors {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
