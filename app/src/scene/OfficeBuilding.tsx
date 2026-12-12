@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { DoubleSide, MeshBasicMaterial } from 'three'
 import type { BuildingConfig } from '../config/buildings'
 import { BUILDING_SIZE, LOBBY_H } from './layout'
-import { interiorTexture, officeGlassTexture, repeated, voxelTileTexture } from './patterns'
+import { officeGlassTexture, repeated, voxelTileTexture } from './patterns'
 import { multiColorTextTexture, textTexture } from './textTexture'
 import { Prop, type Part } from './lowpoly'
 
@@ -46,10 +46,12 @@ const SK_NAME = [
   { text: 'hynix', color: SK_ORANGE },
 ]
 
-/** 위층 파란 유리 (텍스처 한 장에 2×2 칸) */
-const officeGlass = (cols: number, rows: number) => new MeshBasicMaterial({ map: repeated(officeGlassTexture(), cols / 2, rows / 2) })
+/** 위층 투명 유리: 실내 그림 하나가 창 두 칸에 걸친다 (텍스처 한 장에 2×2 배치) */
+// 유리는 톤 매핑을 끄고 텍스처 색 그대로 (비치는 실내가 바래지 않게)
+const officeGlass = (cols: number, rows: number) => new MeshBasicMaterial({ map: repeated(officeGlassTexture(), cols / 4, rows / 2), toneMapped: false })
 /** 1층 로비 유리: 따뜻한 실내 */
-const lobbyGlass = (tint: string, rx: number, ry: number) => new MeshBasicMaterial({ map: repeated(interiorTexture(), rx, ry), color: tint })
+const lobbyGlass = (tint: string, rx: number, ry: number) =>
+  new MeshBasicMaterial({ map: repeated(officeGlassTexture('lobby'), rx / 2, ry / 2), color: tint, toneMapped: false })
 
 /** 작은 블록 덤불 (화단·생울타리) */
 function bush(x: number, z: number, wx: number, wz: number, y: number, seed: number): Part[] {
@@ -174,8 +176,8 @@ function SamsungOffice({ b }: { b: BuildingConfig }) {
       ] as WallPanel[],
       curtain: officeGlass(SS_CURTAIN.cols, FLOORS),
       side: officeGlass(SS_SIDE.cols, FLOORS),
-      lobby: lobbyGlass('#fff1d6', 2, 1),
-      lobbySide: lobbyGlass('#f6e8cc', 2, 1),
+      lobby: lobbyGlass('#ffffff', 2, 1),
+      lobbySide: lobbyGlass('#f3ece0', 2, 1),
     }),
     [],
   )
@@ -279,8 +281,8 @@ function SkOffice({ b }: { b: BuildingConfig }) {
       ] as WallPanel[],
       ribbon: officeGlass(SK_RIBBON.cols, FLOORS),
       side: officeGlass(2, FLOORS),
-      lobby: lobbyGlass('#fff1d6', 2, 1),
-      lobbySide: lobbyGlass('#f6e8cc', 2, 1),
+      lobby: lobbyGlass('#ffffff', 2, 1),
+      lobbySide: lobbyGlass('#f3ece0', 2, 1),
     }),
     [],
   )
