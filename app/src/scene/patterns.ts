@@ -205,52 +205,83 @@ export function interiorTexture() {
 }
 
 /**
- * 사무동 유리창 한 칸 (2×2 칸이 조금씩 다르다): 파란 유리 너머로 불 켜진 사무실(천장 조명, 책상, 화분)과
- * 유리 반사가 보인다. 칸 수만큼 반복해서 쓴다 (repeated(officeGlassTexture(), 칸/2, 층/2)).
+ * 사무동 유리창 (텍스처 한 장에 2×2 칸, 칸마다 반사가 조금 다르다): 실내 소품 없이 투명 유리로만.
+ * 하늘빛이 비치는 맑은 유리(위가 조금 더 푸르다)에 은은한 실내 빛과 사선 반사만 있다.
+ * kind = 'lobby' 는 밝고 따뜻한 빛이 비치는 로비 유리.
+ * 텍스처 하나가 창 두 칸에 걸치도록 쓴다 (repeated(officeGlassTexture(), 칸/4, 층/2)).
  */
-export function officeGlassTexture() {
-  return make('office-glass', 256, 256, (ctx) => {
+export function officeGlassTexture(kind: 'office' | 'lobby' = 'office') {
+  const lobby = kind === 'lobby'
+  return make(`office-glass-${kind}`, 512, 512, (ctx) => {
+    const S = 256
     for (let k = 0; k < 4; k++) {
-      const ox = (k % 2) * 128
-      const oy = Math.floor(k / 2) * 128
-      // 파란 유리
-      const g = ctx.createLinearGradient(0, oy, 0, oy + 128)
-      g.addColorStop(0, '#2f74d0')
-      g.addColorStop(1, '#6fb0ee')
-      ctx.fillStyle = g
-      ctx.fillRect(ox, oy, 128, 128)
-      // 불 켜진 실내 (아래쪽 2/3)
-      ctx.fillStyle = 'rgba(255, 226, 160, 0.55)'
-      ctx.fillRect(ox + 6, oy + 34, 116, 86)
-      ctx.fillStyle = 'rgba(255, 247, 214, 0.95)' // 천장 조명
-      ctx.fillRect(ox + 14 + k * 6, oy + 38, 40, 5)
-      ctx.fillRect(ox + 70 - k * 4, oy + 38, 36, 5)
-      // 책상과 모니터
-      ctx.fillStyle = '#8a6f52'
-      ctx.fillRect(ox + 12 + k * 8, oy + 92, 44, 8)
-      ctx.fillRect(ox + 70, oy + 96, 40, 8)
-      ctx.fillStyle = '#3c4a5e'
-      ctx.fillRect(ox + 24 + k * 8, oy + 78, 14, 12)
-      ctx.fillRect(ox + 84, oy + 82, 14, 12)
-      // 화분
-      if (k % 2 === 0) {
-        ctx.fillStyle = '#5aa34a'
-        ctx.fillRect(ox + 100, oy + 70, 12, 16)
-        ctx.fillStyle = '#8d6e4f'
-        ctx.fillRect(ox + 102, oy + 86, 8, 10)
+      const ox = (k % 2) * S
+      const oy = Math.floor(k / 2) * S
+      // 맑은 유리 (하늘빛, 위가 조금 더 푸르다)
+      const g = ctx.createLinearGradient(0, oy, 0, oy + S)
+      if (lobby) {
+        g.addColorStop(0, '#fbf3e3')
+        g.addColorStop(1, '#f3e4c6')
+      } else {
+        g.addColorStop(0, '#5d9fe6')
+        g.addColorStop(0.55, '#8fc3f1')
+        g.addColorStop(1, '#b7dbf8')
       }
-      // 유리 반사 (사선)
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+      ctx.fillStyle = g
+      ctx.fillRect(ox, oy, S, S)
+      // 유리 너머 은은한 실내 빛 (소품 없이 번지는 빛만)
+      const glow = ctx.createRadialGradient(ox + S / 2, oy + S * 0.62, 10, ox + S / 2, oy + S * 0.62, S * 0.62)
+      glow.addColorStop(0, lobby ? 'rgba(255, 236, 190, 0.55)' : 'rgba(255, 244, 214, 0.32)')
+      glow.addColorStop(1, 'rgba(255, 244, 214, 0)')
+      ctx.fillStyle = glow
+      ctx.fillRect(ox, oy, S, S)
+      // 유리 반사 (굵은 사선 하나 + 가는 사선 하나)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)'
       ctx.beginPath()
-      ctx.moveTo(ox + 70 + k * 6, oy)
-      ctx.lineTo(ox + 92 + k * 6, oy)
-      ctx.lineTo(ox + 40 + k * 6, oy + 128)
-      ctx.lineTo(ox + 18 + k * 6, oy + 128)
+      ctx.moveTo(ox + 110 + k * 12, oy)
+      ctx.lineTo(ox + 168 + k * 12, oy)
+      ctx.lineTo(ox + 68 + k * 12, oy + S)
+      ctx.lineTo(ox + 10 + k * 12, oy + S)
       ctx.fill()
-      // 칸 테두리 (안쪽 그림자)
-      ctx.strokeStyle = 'rgba(20, 45, 90, 0.35)'
-      ctx.lineWidth = 4
-      ctx.strokeRect(ox + 2, oy + 2, 124, 124)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'
+      ctx.beginPath()
+      ctx.moveTo(ox + 188 + k * 12, oy)
+      ctx.lineTo(ox + 202 + k * 12, oy)
+      ctx.lineTo(ox + 102 + k * 12, oy + S)
+      ctx.lineTo(ox + 88 + k * 12, oy + S)
+      ctx.fill()
+      // 칸 테두리 안쪽 그림자
+      ctx.strokeStyle = lobby ? 'rgba(60, 50, 40, 0.22)' : 'rgba(25, 60, 110, 0.3)'
+      ctx.lineWidth = 6
+      ctx.strokeRect(ox + 3, oy + 3, S - 6, S - 6)
     }
+  })
+}
+
+/**
+ * 복셀 타일 (텍스처 한 장에 4×4 칸): 줄눈 + 칸마다 위·왼쪽은 밝고 아래·오른쪽은 어두운 테두리로
+ * 블록이 쌓인 듯한 외벽. 사무동 흰 외벽·회색 석재에 쓴다.
+ */
+export function voxelTileTexture(base: string, grout: string) {
+  return make(`voxel-tile-${base}-${grout}`, 128, 128, (ctx) => {
+    ctx.fillStyle = grout
+    ctx.fillRect(0, 0, 128, 128)
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const x = i * 32 + 1
+        const y = j * 32 + 1
+        ctx.fillStyle = base
+        ctx.fillRect(x, y, 30, 30)
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)' // 위·왼쪽 밝은 테두리
+        ctx.fillRect(x, y, 30, 3)
+        ctx.fillRect(x, y, 3, 30)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.07)' // 아래·오른쪽 그늘
+        ctx.fillRect(x, y + 27, 30, 3)
+        ctx.fillRect(x + 27, y, 3, 30)
+        if ((i * 5 + j * 3) % 7 === 0) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.025)' // 칸마다 살짝 다른 톤
+          ctx.fillRect(x + 3, y + 3, 24, 24)
+        }
+      }
   })
 }
