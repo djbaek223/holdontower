@@ -205,10 +205,10 @@ export function interiorTexture() {
 }
 
 /**
- * 사무동 유리창 (텍스처 한 장에 2×2 칸, 칸마다 배치가 조금 다르다): 내부가 비치는 투명 유리.
- * 옅은 하늘색 유리 너머로 밝은 사무실(천장 조명 줄, 크림색 뒷벽, 나무 바닥, 흰 책상·모니터·의자·화분)이 보이고,
- * 유리에는 은은한 사선 반사가 있다. kind = 'lobby' 는 틴트 없이 더 밝고 따뜻한 로비 실내.
- * 실내 그림 하나가 창 두 칸에 걸치도록 쓴다 (repeated(officeGlassTexture(), 칸/4, 층/2)): 창틀 뒤로 공간이 이어져 보인다.
+ * 사무동 유리창 (텍스처 한 장에 2×2 칸, 칸마다 반사가 조금 다르다): 실내 소품 없이 투명 유리로만.
+ * 하늘빛이 비치는 맑은 유리(위가 조금 더 푸르다)에 은은한 실내 빛과 사선 반사만 있다.
+ * kind = 'lobby' 는 밝고 따뜻한 빛이 비치는 로비 유리.
+ * 텍스처 하나가 창 두 칸에 걸치도록 쓴다 (repeated(officeGlassTexture(), 칸/4, 층/2)).
  */
 export function officeGlassTexture(kind: 'office' | 'lobby' = 'office') {
   const lobby = kind === 'lobby'
@@ -217,83 +217,41 @@ export function officeGlassTexture(kind: 'office' | 'lobby' = 'office') {
     for (let k = 0; k < 4; k++) {
       const ox = (k % 2) * S
       const oy = Math.floor(k / 2) * S
-      // 뒷벽 (따뜻한 크림색)
-      const wall = ctx.createLinearGradient(0, oy, 0, oy + S)
-      wall.addColorStop(0, lobby ? '#fff4dc' : '#ffe6a2')
-      wall.addColorStop(1, lobby ? '#f6e2b8' : '#f6c873')
-      ctx.fillStyle = wall
-      ctx.fillRect(ox, oy, S, S)
-      // 천장과 조명 줄
-      ctx.fillStyle = '#fffaf0'
-      ctx.fillRect(ox, oy, S, 42)
-      ctx.fillStyle = '#ffffff'
-      for (let x = 14 + (k % 2) * 18; x < S - 30; x += 74) ctx.fillRect(ox + x, oy + 16, 50, 8)
-      ctx.fillStyle = 'rgba(255, 236, 180, 0.35)' // 조명 아래 번지는 빛
-      for (let x = 4 + (k % 2) * 18; x < S - 30; x += 74) ctx.fillRect(ox + x, oy + 24, 70, 40)
-      // 뒷벽 창틀·액자
-      ctx.fillStyle = '#e4d3b0'
-      ctx.fillRect(ox + 150 - k * 20, oy + 70, 46, 30)
-      ctx.fillStyle = '#c9dbe6'
-      ctx.fillRect(ox + 154 - k * 20, oy + 74, 38, 22)
-      // 나무 바닥
-      const floor = ctx.createLinearGradient(0, oy + 196, 0, oy + S)
-      floor.addColorStop(0, '#d8bc8c')
-      floor.addColorStop(1, '#c6a675')
-      ctx.fillStyle = floor
-      ctx.fillRect(ox, oy + 196, S, 60)
-      // 책상 두 개 (흰 상판 + 다리), 모니터, 의자
-      for (const [dx, dw] of k % 2 ? [[24, 92], [140, 92]] : [[10, 104], [150, 80]]) {
-        ctx.fillStyle = '#5b6573' // 의자 등받이 (책상 뒤)
-        ctx.fillRect(ox + dx + dw / 2 - 12, oy + 150, 24, 30)
-        ctx.fillStyle = '#2f3a4a' // 모니터
-        ctx.fillRect(ox + dx + 14, oy + 150, 30, 22)
-        ctx.fillStyle = '#7fb3e0'
-        ctx.fillRect(ox + dx + 17, oy + 153, 24, 16)
-        ctx.fillStyle = '#f7f4ee' // 상판
-        ctx.fillRect(ox + dx, oy + 176, dw, 9)
-        ctx.fillStyle = '#b9b3a8' // 다리
-        ctx.fillRect(ox + dx + 4, oy + 185, 5, 22)
-        ctx.fillRect(ox + dx + dw - 9, oy + 185, 5, 22)
-      }
-      // 화분
-      const px = k < 2 ? 214 : 118
-      ctx.fillStyle = '#4f9a3f'
-      ctx.fillRect(ox + px, oy + 152, 22, 20)
-      ctx.fillStyle = '#66b24f'
-      ctx.fillRect(ox + px + 4, oy + 140, 14, 16)
-      ctx.fillStyle = '#c98f5a'
-      ctx.fillRect(ox + px + 3, oy + 172, 16, 22)
-      if (!lobby) {
-        // 옅은 하늘색 유리 틴트 (위가 조금 더 푸르다)
-        const tint = ctx.createLinearGradient(0, oy, 0, oy + S)
-        // 윗부분은 파란 반사, 아래로 갈수록 투명해져 따뜻한 실내가 또렷하게 보인다
-        tint.addColorStop(0, 'rgba(50, 122, 214, 0.78)')
-        tint.addColorStop(0.22, 'rgba(70, 145, 225, 0.5)')
-        tint.addColorStop(0.36, 'rgba(110, 175, 236, 0.12)')
-        tint.addColorStop(1, 'rgba(120, 180, 236, 0.05)')
-        ctx.fillStyle = tint
-        ctx.fillRect(ox, oy, S, S)
+      // 맑은 유리 (하늘빛, 위가 조금 더 푸르다)
+      const g = ctx.createLinearGradient(0, oy, 0, oy + S)
+      if (lobby) {
+        g.addColorStop(0, '#fbf3e3')
+        g.addColorStop(1, '#f3e4c6')
       } else {
-        ctx.fillStyle = 'rgba(255, 240, 205, 0.12)'
-        ctx.fillRect(ox, oy, S, S)
+        g.addColorStop(0, '#5d9fe6')
+        g.addColorStop(0.55, '#8fc3f1')
+        g.addColorStop(1, '#b7dbf8')
       }
+      ctx.fillStyle = g
+      ctx.fillRect(ox, oy, S, S)
+      // 유리 너머 은은한 실내 빛 (소품 없이 번지는 빛만)
+      const glow = ctx.createRadialGradient(ox + S / 2, oy + S * 0.62, 10, ox + S / 2, oy + S * 0.62, S * 0.62)
+      glow.addColorStop(0, lobby ? 'rgba(255, 236, 190, 0.55)' : 'rgba(255, 244, 214, 0.32)')
+      glow.addColorStop(1, 'rgba(255, 244, 214, 0)')
+      ctx.fillStyle = glow
+      ctx.fillRect(ox, oy, S, S)
       // 유리 반사 (굵은 사선 하나 + 가는 사선 하나)
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.15)'
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)'
       ctx.beginPath()
-      ctx.moveTo(ox + 120 + k * 10, oy)
-      ctx.lineTo(ox + 170 + k * 10, oy)
-      ctx.lineTo(ox + 70 + k * 10, oy + S)
-      ctx.lineTo(ox + 20 + k * 10, oy + S)
+      ctx.moveTo(ox + 110 + k * 12, oy)
+      ctx.lineTo(ox + 168 + k * 12, oy)
+      ctx.lineTo(ox + 68 + k * 12, oy + S)
+      ctx.lineTo(ox + 10 + k * 12, oy + S)
       ctx.fill()
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.1)'
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'
       ctx.beginPath()
-      ctx.moveTo(ox + 190 + k * 10, oy)
-      ctx.lineTo(ox + 202 + k * 10, oy)
-      ctx.lineTo(ox + 102 + k * 10, oy + S)
-      ctx.lineTo(ox + 90 + k * 10, oy + S)
+      ctx.moveTo(ox + 188 + k * 12, oy)
+      ctx.lineTo(ox + 202 + k * 12, oy)
+      ctx.lineTo(ox + 102 + k * 12, oy + S)
+      ctx.lineTo(ox + 88 + k * 12, oy + S)
       ctx.fill()
       // 칸 테두리 안쪽 그림자
-      ctx.strokeStyle = lobby ? 'rgba(60, 50, 40, 0.25)' : 'rgba(25, 60, 110, 0.35)'
+      ctx.strokeStyle = lobby ? 'rgba(60, 50, 40, 0.22)' : 'rgba(25, 60, 110, 0.3)'
       ctx.lineWidth = 6
       ctx.strokeRect(ox + 3, oy + 3, S - 6, S - 6)
     }
