@@ -5,6 +5,7 @@ import { calcFloor, floorButtons, floorNumber, floorText, parsePrice, reachableF
 import { ElevatorScene, type KeyState } from '../scene/ElevatorScene'
 import { player, useApp } from '../store'
 import { entrancePoint } from '../scene/layout'
+import { HeadButton } from './HeadButton'
 
 type Phase = 'loading' | 'price' | 'panel' | 'riding'
 
@@ -178,9 +179,9 @@ function ElevatorCabin({ b }: { b: BuildingConfig }) {
         />
         <header className="elevator-head">
           <span className="chip">{b.name} 엘리베이터</span>
-          <button className="chip button" onClick={toLobby} disabled={phase === 'riding'}>
+          <HeadButton icon="exit" tone="out" onClick={toLobby} disabled={phase === 'riding'}>
             로비로 내리기
-          </button>
+          </HeadButton>
         </header>
         <p className="sr-only" aria-live="polite">
           {display !== null ? `현재 ${display === LOBBY ? '로비' : floorText(display, b)}` : ''}

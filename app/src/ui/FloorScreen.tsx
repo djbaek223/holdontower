@@ -9,6 +9,7 @@ import { LoungeScene, spawnLounge, walkToElevator, type LoungeNear } from '../sc
 import { leaveBuilding } from './Elevator'
 import { NewsPanel } from './NewsPanel'
 import { PeoplePanel } from './PeoplePanel'
+import { HeadButton } from './HeadButton'
 
 /**
  * 처음 층에 도착하면 진입부터 걸린 시간을 한 번 기록한다 (게이트: 1분 이내).
@@ -200,12 +201,12 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
           </span>
         </span>
         <span className="head-actions">
-          <button className="chip button" onClick={backToElevator}>
+          <HeadButton icon="lift" tone="lift" onClick={backToElevator}>
             엘리베이터
-          </button>
-          <button className="chip button" onClick={() => leaveBuilding(b)}>
+          </HeadButton>
+          <HeadButton icon="exit" tone="out" onClick={() => leaveBuilding(b)}>
             건물 나가기
-          </button>
+          </HeadButton>
         </span>
       </header>
 
