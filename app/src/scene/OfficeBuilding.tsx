@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
-import { DoubleSide, MeshBasicMaterial } from 'three'
+import { DoubleSide, MeshBasicMaterial, Mesh, MeshStandardMaterial } from 'three'
 import type { BuildingConfig } from '../config/buildings'
 import { BUILDING_SIZE, LOBBY_H } from './layout'
 import { officeGlassTexture, repeated, voxelTileTexture } from './patterns'
 import { multiColorTextTexture, textTexture } from './textTexture'
 import { Prop, type Part } from './lowpoly'
+import { MODELS, WithModel, useModel } from './models'
 
 /**
  * 낮은 사무동 (design: 'office'). 참고 이미지를 따라 빌딩마다 몸체를 다르게 만든다.
@@ -364,6 +365,32 @@ function LobbyGlass({ lobby, side, out = 0.03 }: { lobby: MeshBasicMaterial; sid
   )
 }
 
+/**
+ * Blender 로 만든 삼성전자 사옥 (public/models/samsung_office.glb, tools/blender/samsung_office.py).
+ * 조명·그림자·간접광을 텍스처에 구워 넣었으므로 조명 없이(MeshBasic) 그대로 보여 준다. 그림자는 바닥에 드리운다.
+ */
+function SamsungGlb() {
+  const { scene } = useModel(MODELS.samsungOffice)
+  const model = useMemo(() => {
+    const m = scene.clone(true)
+    m.traverse((o) => {
+      const mesh = o as Mesh
+      if (!mesh.isMesh) return
+      const src = mesh.material as MeshStandardMaterial
+      mesh.material = new MeshBasicMaterial({ map: src.map ?? src.emissiveMap, toneMapped: false })
+      mesh.castShadow = true
+    })
+    return m
+  }, [scene])
+  return <primitive object={model} />
+}
+
 export function OfficeBuilding({ b }: { b: BuildingConfig }) {
-  return b.id === 'skhynix' ? <SkOffice b={b} /> : <SamsungOffice b={b} />
+  if (b.id === 'skhynix') return <SkOffice b={b} />
+  // GLB 를 불러오는 동안이나 실패하면 코드로 만든 모델을 보여 준다
+  return (
+    <WithModel fallback={<SamsungOffice b={b} />}>
+      <SamsungGlb />
+    </WithModel>
+  )
 }
