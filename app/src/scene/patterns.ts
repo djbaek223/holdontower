@@ -215,12 +215,12 @@ export function officeGlassTexture() {
       const oy = Math.floor(k / 2) * 128
       // 파란 유리
       const g = ctx.createLinearGradient(0, oy, 0, oy + 128)
-      g.addColorStop(0, '#2867c4')
-      g.addColorStop(1, '#5aa2e8')
+      g.addColorStop(0, '#2f74d0')
+      g.addColorStop(1, '#6fb0ee')
       ctx.fillStyle = g
       ctx.fillRect(ox, oy, 128, 128)
       // 불 켜진 실내 (아래쪽 2/3)
-      ctx.fillStyle = 'rgba(255, 222, 150, 0.5)'
+      ctx.fillStyle = 'rgba(255, 226, 160, 0.55)'
       ctx.fillRect(ox + 6, oy + 34, 116, 86)
       ctx.fillStyle = 'rgba(255, 247, 214, 0.95)' // 천장 조명
       ctx.fillRect(ox + 14 + k * 6, oy + 38, 40, 5)
