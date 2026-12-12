@@ -11,21 +11,22 @@ import { PresencePeers } from './PresencePeers'
 import { RoomCamera, type RoomView } from './RoomCamera'
 import { clickBlocked, roomGesture } from './touchGesture'
 import type { PresencePeer } from '../lib/presence'
-import type { BuildingConfig } from '../config/buildings'
+import { getBuilding, type BuildingConfig } from '../config/buildings'
+import { multiColorTextTexture, textTexture } from './textTexture'
 
 type BuildingId = BuildingConfig['id']
 
 /**
  * 빌딩 1층 로비 (아이소메트릭 단면 디오라마).
- * 앞벽을 걷어 낸 방: 왼쪽 안벽 = 창문·안내 데스크, 오른쪽 안벽 = 엘리베이터 두 대, 앞쪽 = 유리 정문.
+ * 앞벽을 걷어 낸 방: 왼쪽 안벽 = 창문·안내 데스크, 오른쪽 안벽 = 엘리베이터 한 대, 앞쪽 = 유리 정문.
  * 바닥을 눌러 걷고, 엘리베이터 앞에 가면 탈 수 있다.
  */
 
 /** 방 크기 (월드 단위). 안벽은 x = x0, z = z0 */
 const ROOM = { x0: -13, x1: 13, z0: -10, z1: 10, h: 5.2 }
 const H = ROOM.h
-/** 엘리베이터 두 대의 x 위치 */
-const ELEVATORS = [2, 6.6]
+/** 엘리베이터 x 위치 (한 대, 뒤 벽 가운데 쪽) */
+const ELEVATORS = [4.3]
 /** 정문 유리문 구간 */
 const ENTRY = { x0: -9, x1: -3 }
 /** 로비 안 캐릭터 크기 (방에 맞춰 마을보다 조금 작게) */
@@ -277,11 +278,7 @@ const WALLS: Part[] = (() => {
     // 조명 3개
     ...[-7.2, -6, -4.8].map((z): Part => ({ k: 'cyl', p: [-12.55, H - 0.45, z], s: [0.26, 0.2, 0.26], c: '#5b5249' })),
   )
-  // 로고: 높이가 다른 금색 막대 (빌딩·차트 모양)
-  ;[0.7, 1.05, 1.5, 1.15, 0.85].forEach((h, i) => {
-    parts.push({ k: 'box', p: [-12.62, 2.35 + h / 2, -6.96 + i * 0.48], s: [0.1, h, 0.36], c: '#d39b45' })
-  })
-  parts.push({ k: 'box', p: [-12.62, 2.28, -6], s: [0.1, 0.08, 2.6], c: '#d39b45' })
+  // 로고판 안의 회사 간판은 빌딩마다 달라서 LobbyScene 의 CompanySign 이 그린다
 
   // 액자 + 커피 수납장 + 정수기 + 큰 화분
   parts.push(
@@ -372,11 +369,11 @@ const BACK: Part[] = (() => {
   parts.push({ k: 'cyl', p: [-2.6, 4.25, -9.92], s: [0.72, 0.06, 0.72], c: '#fbfaf6', r: [Math.PI / 2, 0, 0] })
   parts.push({ k: 'box', p: [-2.6, 4.4, -9.88], s: [0.05, 0.3, 0.02], c: DARK })
   parts.push({ k: 'box', p: [-2.5, 4.25, -9.88], s: [0.22, 0.05, 0.02], c: DARK })
-  // 엘리베이터 사이 큰 화분, 휴지통
+  // 큰 화분, 휴지통
   parts.push(...voxelPlant(-0.6, -9.3, 6, 1.3))
   parts.push({ k: 'cyl', p: [9.0, 0.38, -9.5], s: [0.5, 0.76, 0.5], c: '#9aa1aa' }, { k: 'cyl', p: [9.0, 0.78, -9.5], s: [0.54, 0.06, 0.54], c: '#7d848d' })
 
-  // 엘리베이터 두 대
+  // 엘리베이터
   for (const ex of ELEVATORS) {
     parts.push(
       { p: [ex - 1.42, 1.86, -9.85], s: [0.46, 3.72, 0.42], c: STEEL, rad: 0.05 },
@@ -731,6 +728,33 @@ const lobbyBaseZoom = (w: number, h: number, portrait: boolean) => (portrait ? M
 
 const LOW_POWER = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768)
 
+/**
+ * 안내 데스크 뒤 로고판(나무 테) 안의 회사 간판. 회사 로고 도형은 그리지 않고 이름 글씨만 쓴다.
+ * 삼성전자 = 파란 판에 흰 "삼성전자" / SK하이닉스 = 흰 판에 "SK"(빨강)·"hynix"(주황). 조명 영향 없이 선명하게.
+ */
+function CompanySign({ building }: { building: BuildingId }) {
+  const tex = useMemo(
+    () =>
+      building === 'skhynix'
+        ? multiColorTextTexture(
+            [
+              { text: 'SK', color: '#e8253d' },
+              { text: 'hynix', color: '#f47a20' },
+            ],
+            { size: 150, width: 800, height: 360, bg: '#fdfdfe' },
+          )
+        : textTexture(getBuilding(building).name, { size: 150, width: 800, height: 360, bg: '#1e4fd6' }),
+    [building],
+  )
+  // 로고판의 뒤 조명 판(x -12.69) 바로 앞에, 조금 작게 붙여 가장자리로 빛이 새어 나오는 뒷조명 간판처럼. 판은 +x 쪽(방 안)을 본다
+  return (
+    <mesh position={[-12.64, 3.1, -6]} rotation={[0, Math.PI / 2, 0]}>
+      <planeGeometry args={[3.15, 2.05]} />
+      <meshBasicMaterial map={tex} toneMapped={false} />
+    </mesh>
+  )
+}
+
 export function LobbyScene({
   building,
   nickname,
@@ -801,6 +825,7 @@ export function LobbyScene({
         <meshBasicMaterial map={outsideTexture()} />
       </mesh>
       <Prop id="lobby:desk" parts={DESK} glow={DESK_GLOW} />
+      <CompanySign building={building} />
       <Prop id="lobby:back" parts={BACK} glow={BACK_GLOW} />
       <Prop id="lobby:lounge" parts={LOUNGE} />
       <Prop id="lobby:entrance" parts={ENTRANCE} glow={ENTRANCE_GLOW} />
