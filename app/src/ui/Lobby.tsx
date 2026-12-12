@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getBuilding, type BuildingConfig } from '../config/buildings'
-import { api, type Residency } from '../lib/api'
+import { api, type LobbyBoard, type Residency } from '../lib/api'
 import { floorText } from '../lib/floor'
 import { useApp } from '../store'
 import {
@@ -16,10 +16,12 @@ import {
 import { leaveBuilding } from './leave'
 import { HeadButton } from './HeadButton'
 import { DeskDialog } from './Desk'
+import { StatusSheet } from './StatusSheet'
 
 /**
  * 빌딩에 들어오면 1층 로비.
  * 안내 데스크에서 평단가를 내고 층을 배정받은 뒤, 엘리베이터에 타면 내 층 라운지로 간다.
+ * 로비에는 실시간 접속이 없다 (나만 있다). 현황판 숫자는 앱 서버(Supabase)에서 읽는다.
  */
 export function Lobby() {
   const id = useApp((s) => s.insideBuilding)
@@ -39,6 +41,25 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
   const [deskOpen, setDeskOpen] = useState(false)
   const [boarding, setBoarding] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [board, setBoard] = useState<LobbyBoard | null>(null)
+  const [boardError, setBoardError] = useState<string | null>(null)
+  const [statusOpen, setStatusOpen] = useState(false)
+  const loadBoard = useCallback(() => {
+    api
+      .lobbyBoard(b.id)
+      .then((r) => {
+        setBoard(r)
+        setBoardError(null)
+      })
+      .catch((e) => setBoardError((e as Error).message))
+  }, [b.id])
+  // 들어올 때, 입주·평단가 변경 뒤, 현황판을 열 때 새로 읽는다
+  useEffect(() => loadBoard(), [loadBoard, res?.floor])
+  const openStatus = useCallback(() => {
+    setDeskOpen(false)
+    setStatusOpen(true)
+    loadBoard()
+  }, [loadBoard])
 
   useEffect(() => {
     let alive = true
@@ -60,7 +81,7 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
   }, [notice])
 
   /** 엘리베이터 타기: 입주했으면 칸 안으로 걸어 들어가 문이 닫히고 내 층으로 */
-  const board = useCallback(() => {
+  const boardLift = useCallback(() => {
     if (boarding || res === undefined) return
     if (!res) {
       setNotice('먼저 안내 데스크에서 입주 등록을 해 주세요.')
@@ -71,7 +92,14 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
     startBoarding(() => rideTo(res.floor))
   }, [boarding, res, rideTo])
 
-  const act = (a: LobbyAction) => (a === 'board' ? board() : a === 'desk' ? setDeskOpen(true) : leaveBuilding(b))
+  const act = (a: LobbyAction) => {
+    if (a === 'board') boardLift()
+    else if (a === 'desk') {
+      setStatusOpen(false)
+      setDeskOpen(true)
+    } else if (a === 'status') openStatus()
+    else leaveBuilding(b)
+  }
 
   // E / Enter: 엘리베이터 타기, 안내 데스크, 건물 나가기
   useEffect(() => {
@@ -81,10 +109,13 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
       if (e.code === 'Enter' && e.target instanceof HTMLButtonElement) return // 버튼 자체 클릭에 맡긴다
       if (near === 'elevator') {
         e.preventDefault()
-        board()
+        boardLift()
       } else if (near === 'desk') {
         e.preventDefault()
         setDeskOpen(true)
+      } else if (near === 'status') {
+        e.preventDefault()
+        openStatus()
       } else if (near === 'exit') {
         e.preventDefault()
         leaveBuilding(b)
@@ -92,7 +123,7 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
     }
     window.addEventListener('keydown', down)
     return () => window.removeEventListener('keydown', down)
-  }, [near, board, b])
+  }, [near, boardLift, openStatus, b])
 
   const goElevator = () => {
     setDeskOpen(false)
@@ -107,6 +138,7 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
         onNear={setNear}
         onAction={act}
         deskBubble={res === null && !deskOpen ? '입주 등록은 여기서!' : null}
+        board={board}
       />
       <header className="elevator-head">
         <span className="chip">
@@ -117,16 +149,16 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
         </HeadButton>
       </header>
       {notice && <p className="toast warn">{notice}</p>}
-      {!deskOpen && (
+      {!deskOpen && !statusOpen && (
         <>
           <p className="hint lobby-hint">
-            <span className="fine">바닥을 클릭해 이동 · 휠 줌 · WASD/화살표 · 엘리베이터·안내 데스크 앞에서 E</span>
+            <span className="fine">바닥을 클릭해 이동 · 휠 줌 · WASD/화살표 · 엘리베이터·안내 데스크·현황판 앞에서 E</span>
             <span className="coarse">탭: 이동 · 드래그: 화면 이동 · 핀치: 확대/축소</span>
           </p>
           {!boarding && (
             <div className="lobby-actions">
               {near === 'elevator' && res ? (
-                <button className="primary" onClick={board}>
+                <button className="primary" onClick={boardLift}>
                   엘리베이터 타기 · {floorText(res.floor, b)} <kbd>E</kbd>
                 </button>
               ) : near === 'elevator' && res === null ? (
@@ -136,6 +168,10 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
               ) : near === 'desk' ? (
                 <button className="primary" onClick={() => setDeskOpen(true)}>
                   안내원에게 말 걸기 <kbd>E</kbd>
+                </button>
+              ) : near === 'status' ? (
+                <button className="primary" onClick={openStatus}>
+                  현황판 보기 <kbd>E</kbd>
                 </button>
               ) : near === 'exit' ? (
                 <button className="primary" onClick={() => leaveBuilding(b)}>
@@ -154,6 +190,7 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
           )}
         </>
       )}
+      {statusOpen && <StatusSheet b={b} board={board} myFloor={res?.floor ?? null} error={boardError} onClose={() => setStatusOpen(false)} />}
       {deskOpen && res !== undefined && (
         <DeskDialog b={b} res={res} onResidency={setRes} onClose={() => setDeskOpen(false)} onGoElevator={goElevator} />
       )}
