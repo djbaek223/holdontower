@@ -10,8 +10,10 @@ type BuildingId = BuildingConfig['id']
  */
 export const player = {
   position: new Vector3(0, 0, 16),
-  /** 이동 목표. null이면 정지 */
+  /** 이동 목표(최종 목적지). null이면 정지 */
   target: null as Vector3 | null,
+  /** 목적지까지 장애물을 피해 거쳐 갈 지점 (scene/townNav.ts 가 채운다). 비면 target 으로 곧장 */
+  path: [] as Vector3[],
   /** 키보드 입력 방향 (x, z) */
   keys: { x: 0, z: 0 },
   moving: false,
