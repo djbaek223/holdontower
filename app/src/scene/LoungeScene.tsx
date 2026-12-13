@@ -3,10 +3,10 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { CanvasTexture, Group, Object3D, SRGBColorSpace, Vector3 } from 'three'
 import { Prop, hash, type Part } from './lowpoly'
-import { Character, lookOf, useMyLook, type Look } from './Player'
+import { Character, lookOf, useMyLook } from './Player'
 import { pixelTexture, plinth, voxelPlant } from './voxel'
 import { CAR_STAND_Z, Lift, wallAround } from './Lift'
-import { PEOPLE_SCALE, Person, floorTexture, glassMaterial, lift, swingLimbs } from './LobbyScene'
+import { PEOPLE_SCALE, floorTexture, glassMaterial, lift, swingLimbs } from './LobbyScene'
 import { repeated } from './patterns'
 import { makeNav, type Rect } from './nav'
 import { MoveFeedback, ROOM_Y, showInvalidDestination } from './MoveFeedback'
@@ -734,13 +734,6 @@ const view: RoomView = { zoom: 1, free: null }
 const loungeBaseZoom = (w: number, h: number, portrait: boolean) => (portrait ? Math.min(w / 18, h / 26) : Math.min(w / 46, h / 32))
 
 
-// ---------------------------------------------------------------- 분위기용 사람들 (실제 입주민 아님, 이름표 없음)
-
-const EXTRAS: { look: Look; p: [number, number, number]; yaw: number; sit?: boolean }[] = [
-  { look: { shirt: '#f4efe2', hair: '#4a2e1e', cap: null }, p: [-12.4, 0.1, -8.75], yaw: 0.5 + Math.PI, sit: true },
-  { look: { shirt: '#e8854a', hair: '#7a4a2a', cap: null }, p: [9.9, 0, -10.0], yaw: Math.PI },
-  { look: { shirt: '#7cc26a', hair: '#22201f', cap: null }, p: [14.0, 0.1, 5.6], yaw: -Math.PI / 2, sit: true },
-]
 
 const LOW_POWER = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768)
 
@@ -856,9 +849,6 @@ export function LoungeScene({
         </button>
       </Html>
 
-      {EXTRAS.map((x, i) => (
-        <Person key={i} look={x.look} p={x.p} yaw={x.yaw} sit={x.sit} />
-      ))}
       <Peers session={session} />
       <Me nickname={nickname} myId={myId} session={session} onNear={onNear} />
       <MoveFeedback target={loungeTarget} pos={me.pos} y={ROOM_Y} />
