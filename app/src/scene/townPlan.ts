@@ -212,21 +212,21 @@ export type TreeKind = 'round' | 'tall' | 'pine'
 export const TREES: (Placement & { kind: TreeKind })[] = []
 export const BUSHES: Placement[] = []
 ;(() => {
-  for (let x = -ISLAND.halfX; x <= ISLAND.halfX; x += 4.5) {
-    for (let z = -ISLAND.halfZ; z <= ISLAND.halfZ; z += 4.5) {
+  for (let x = -ISLAND.halfX; x <= ISLAND.halfX; x += 5.5) {
+    for (let z = -ISLAND.halfZ; z <= ISLAND.halfZ; z += 5.5) {
       const jx = x + (hash(x, z, 4) - 0.5) * 3
       const jz = z + (hash(x, z, 5) - 0.5) * 3
       if (!onIsland(jx, jz, 3.5)) continue
       const h = hash(x, z, 3)
-      // 가장자리와 뒤편은 숲, 안쪽은 듬성듬성 (빈 공간을 남긴다)
+      // 가장자리에 조금, 안쪽은 드문드문 (참고 이미지처럼 숲이 아니라 정원수 느낌)
       const edgeDist = Math.min(ISLAND.halfX - Math.abs(jx), ISLAND.halfZ - Math.abs(jz))
-      const density = edgeDist < 16 ? 0.62 : jz < -70 ? 0.55 : 0.3
+      const density = edgeDist < 12 ? 0.3 : jz < -70 ? 0.2 : 0.11
       if (h > density) continue
       if (occupied(jx, jz, 2.6)) {
         if (!occupied(jx, jz, 1) && h < density * 0.5) BUSHES.push({ p: [jx, 0, jz], r: h * 6, s: 0.8 + h })
         continue
       }
-      const kind: TreeKind = jz < -70 || h < density * 0.25 ? 'pine' : h < density * 0.6 ? 'round' : 'tall'
+      const kind: TreeKind = h < density * 0.3 ? 'pine' : h < density * 0.6 ? 'round' : 'tall'
       TREES.push({ p: [jx, 0, jz], r: hash(x, z, 6) * Math.PI * 2, s: 0.85 + hash(x, z, 7) * 0.4, kind })
     }
   }
