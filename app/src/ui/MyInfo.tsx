@@ -1,18 +1,22 @@
 import { useEffect, useState } from 'react'
-import { api } from '../lib/api'
+import { api, type MyPrice } from '../lib/api'
+import { BUILDINGS } from '../config/buildings'
+import { floorText } from '../lib/floor'
 import { useApp } from '../store'
 
-/** 내 정보: 차단한 이웃 관리, 탈퇴 (PRD 6장: 탈퇴 시 삭제) */
+/** 내 정보: 내 평단가 목록, 차단한 이웃 관리, 탈퇴 (PRD 6장: 탈퇴 시 삭제) */
 export function MyInfo({ onClose }: { onClose: () => void }) {
   const nickname = useApp((s) => s.nickname)
   const status = useApp((s) => s.status)
   const setStatus = useApp((s) => s.setStatus)
   const [blocks, setBlocks] = useState<{ id: string; nickname: string }[] | null>(null)
+  const [prices, setPrices] = useState<MyPrice[] | null>(null)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    api.myPrices().then(setPrices).catch((e) => setError((e as Error).message))
     api.myBlocks().then(setBlocks).catch((e) => setError((e as Error).message))
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', esc)
@@ -52,6 +56,34 @@ export function MyInfo({ onClose }: { onClose: () => void }) {
         <h2>{nickname}</h2>
         {status.restricted_until && (
           <p className="error">신고 처리로 {new Date(status.restricted_until).toLocaleString('ko-KR')}까지 글쓰기와 라운지 입장이 제한돼요.</p>
+        )}
+        <h3>내 평단가</h3>
+        {prices === null ? (
+          <p className="sub">불러오는 중…</p>
+        ) : (
+          (() => {
+            // 설정에 있는 빌딩 순서대로, 없어진 빌딩 기록은 빼고 보여 준다
+            const rows = BUILDINGS.flatMap((b) => {
+              const p = prices.find((x) => x.buildingId === b.id)
+              return p ? [{ b, p }] : []
+            })
+            return rows.length === 0 ? (
+              <p className="sub">아직 입주한 빌딩이 없어요. 빌딩 로비에서 평단가를 입력하면 입주할 수 있어요.</p>
+            ) : (
+              <ul className="price-list">
+                {rows.map(({ b, p }) => (
+                  <li key={b.id}>
+                    <span className="price-name">{b.name}</span>
+                    <span className="price-value">{p.avgPrice.toLocaleString('ko-KR')}원</span>
+                    <span className="price-floor">
+                      {floorText(p.floor, b)}
+                      {p.floor !== p.baseFloor && ` · 평단가 기준 ${floorText(p.baseFloor, b).replace(/ \(.*\)$/, '')}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )
+          })()
         )}
         <h3>차단한 이웃</h3>
         {blocks === null ? (

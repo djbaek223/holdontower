@@ -25,6 +25,15 @@ export type Residency = {
   movesLeft: number
 }
 
+/** 내 정보 화면용: 내가 입력한 평단가 (본인에게만 돌려준다) */
+export type MyPrice = {
+  buildingId: BuildingId
+  avgPrice: number
+  floor: number
+  baseFloor: number
+  updatedAt?: string
+}
+
 export type Session = { userId: string; email: string | null }
 
 /** 서버가 돌려주는 오류 코드 → 사용자에게 보여 줄 문장 */
@@ -146,6 +155,8 @@ export interface Api {
   block(userId: string): Promise<void>
   unblock(userId: string): Promise<void>
   myBlocks(): Promise<{ id: string; nickname: string }[]>
+  /** 내가 입력한 평단가 목록 (본인 것만) */
+  myPrices(): Promise<MyPrice[]>
   adminReports(): Promise<AdminReport[]>
   adminResolve(type: string, targetId: string, action: 'dismiss' | 'hide' | 'restrict'): Promise<void>
   /** 탈퇴: 계정과 기록을 모두 지운다 */
@@ -272,6 +283,9 @@ function supabaseApi(client: SupabaseClient): Api {
     },
     async myBlocks() {
       return rpc<{ id: string; nickname: string }[]>('my_blocks', {})
+    },
+    async myPrices() {
+      return rpc<MyPrice[]>('my_residencies', {})
     },
     async adminReports() {
       return rpc<AdminReport[]>('admin_reports', {})
@@ -531,6 +545,12 @@ function localApi(): Api {
     async myBlocks() {
       const { db, uid } = me()
       return (db.blocks ?? []).filter((b) => b.blocker === uid).map((b) => ({ id: b.blocked, nickname: db.nicknames[b.blocked] ?? '(탈퇴한 이웃)' }))
+    },
+    async myPrices() {
+      const { db, uid } = me()
+      return Object.entries(db.residencies)
+        .filter(([k]) => k.startsWith(`${uid}:`))
+        .map(([k, r]) => ({ buildingId: k.slice(uid.length + 1) as BuildingId, avgPrice: r.avgPrice, floor: r.floor, baseFloor: r.baseFloor }))
     },
     async adminReports() {
       throw new ApiError('not_admin') // 운영자 검토는 Supabase 에서만
