@@ -60,3 +60,25 @@ export function pixelTexture(arrow: Arrow, label: string) {
   pixelCache.set(key, tex)
   return tex
 }
+
+/**
+ * 방을 올려 둔 나무 받침 (디오라마 받침대). 바닥 아래로 크림색 테두리 → 밝은 나무판(가로 홈) → 짙은 아래 띠.
+ * 앞(+z)·오른쪽(+x) 면만 보이므로 홈은 그 두 면에만 둔다.
+ */
+/** lipZ1: 크림색 테두리가 끝나는 z (앞쪽 계단참처럼 한 단 낮은 자리를 둘 때) */
+export function plinth(x0: number, x1: number, z0: number, z1: number, lipZ1 = z1): Part[] {
+  const cx = (x0 + x1) / 2
+  const cz = (z0 + z1) / 2
+  const w = x1 - x0
+  const d = z1 - z0
+  const parts: Part[] = [
+    { k: 'box', p: [cx, -0.2, (z0 + lipZ1) / 2], s: [w, 0.4, lipZ1 - z0], c: '#efe4d2' },
+    { p: [cx + 0.05, -1.15, cz + 0.05], s: [w + 0.5, 1.5, d + 0.5], c: '#dcaa72', rad: 0.12 },
+    { p: [cx, -2.15, cz], s: [w + 0.2, 0.6, d + 0.2], c: '#b98352', rad: 0.08 },
+  ]
+  for (const y of [-0.8, -1.3]) {
+    parts.push({ k: 'box', p: [cx + 0.05, y, z1 + 0.31], s: [w + 0.2, 0.05, 0.02], c: '#c8925c' })
+    parts.push({ k: 'box', p: [x1 + 0.31, y, cz + 0.05], s: [0.02, 0.05, d + 0.2], c: '#c08a55' })
+  }
+  return parts
+}

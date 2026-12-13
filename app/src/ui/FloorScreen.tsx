@@ -142,6 +142,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
   const [text, setText] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const [showLog, setShowLog] = useState(false)
+  const [emoteOpen, setEmoteOpen] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const news = useFloorNews(b, floor, session)
   const label = floorText(floor, b)
@@ -210,7 +211,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
         <span className="chip">
           {b.name} · {label} 라운지
           <span className="room">
-            {restricted ? ' · 이용 제한 중' : session.error ? ' · 연결 안 됨' : session.room ? ` · ${session.room}번 방 ${session.count}명` : ' · 연결 중…'}
+            {restricted ? '이용 제한 중' : session.error ? '연결 안 됨' : session.room ? `이 방 ${session.count}명 · 나 포함` : '연결 중…'}
           </span>
         </span>
         <span className="head-actions">
@@ -262,26 +263,40 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
             {notice}
           </p>
         )}
-        <div className="emotes" role="group" aria-label="이모트">
-          {EMOTES.map((e) => (
-            <button key={e} className="emote-btn" aria-label={`이모트 ${e}`} onClick={() => session.emote(e)}>
-              {e}
-            </button>
-          ))}
-          <button className={`emote-btn log ${showLog ? 'on' : ''}`} aria-pressed={showLog} onClick={() => setShowLog((v) => !v)}>
-            대화
+        <p className="room-pill">
+          <button className="who" aria-expanded={peopleOpen} onClick={() => setPeopleOpen(true)}>
+            {session.peers.size ? `이웃 ${session.peers.size}명과 함께 있어요` : '지금 이 방에는 나만 있어요'}
           </button>
-          <button className="emote-btn log" aria-expanded={peopleOpen} onClick={() => setPeopleOpen(true)}>
-            이웃 {session.peers.size}
+          <button onClick={walkToBoard}>
+            층 소식 보기{news.unread ? <span className="dot-count">{news.unread}</span> : null}
           </button>
-          <button className="emote-btn log" onClick={walkToTv}>
-            주가
+          <button onClick={walkToTv}>주가 보기</button>
+        </p>
+        <form className="chat-bar" onSubmit={send}>
+          {emoteOpen && (
+            <div className="emote-pop" role="group" aria-label="이모트">
+              {EMOTES.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  className="emote-btn"
+                  aria-label={`이모트 ${e}`}
+                  onClick={() => {
+                    session.emote(e)
+                    setEmoteOpen(false)
+                  }}
+                >
+                  {e}
+                </button>
+              ))}
+              <button type="button" className={`emote-btn log ${showLog ? 'on' : ''}`} aria-pressed={showLog} onClick={() => setShowLog((v) => !v)}>
+                대화 기록
+              </button>
+            </div>
+          )}
+          <button type="button" className="emoji-toggle" aria-label="이모트" aria-expanded={emoteOpen} onClick={() => setEmoteOpen((v) => !v)}>
+            🙂
           </button>
-          <button className="emote-btn news" onClick={walkToBoard}>
-            층 소식{news.unread ? <span className="dot-count">{news.unread}</span> : null}
-          </button>
-        </div>
-        <form className="chat-form" onSubmit={send}>
           <input
             ref={input}
             aria-label="채팅"
@@ -292,7 +307,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && (e.target as HTMLInputElement).blur()}
           />
-          <button className="primary small" disabled={!text.trim()}>
+          <button className="send" disabled={!text.trim()}>
             보내기
           </button>
         </form>

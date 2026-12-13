@@ -4,7 +4,7 @@ import { Html } from '@react-three/drei'
 import { CanvasTexture, Group, Object3D, SRGBColorSpace, Vector3 } from 'three'
 import { Prop, hash, type Part } from './lowpoly'
 import { Character, lookOf, useMyLook, type Look } from './Player'
-import { pixelTexture, voxelPlant } from './voxel'
+import { pixelTexture, plinth, voxelPlant } from './voxel'
 import { CAR_STAND_Z, Lift, wallAround } from './Lift'
 import { PEOPLE_SCALE, Person, floorTexture, glassMaterial, lift, swingLimbs } from './LobbyScene'
 import { repeated } from './patterns'
@@ -105,28 +105,13 @@ function loungeLiftWant() {
 
 const BASE: Part[] = (() => {
   const parts: Part[] = [
-    { k: 'box', p: [0.2, -0.75, 0.2], s: [32.6, 1.5, 24.6], c: '#dccab1' },
-    { k: 'box', p: [0.2, -2.0, 0.6], s: [32.8, 1.0, 25.6], c: '#b98d64' },
+    ...plinth(-16.3, 16.6, -12.3, 12.6),
   ]
-  const soil = ['#c49a70', '#b58b62', '#a97f58', '#bb9168']
-  for (let i = 0; i < 26; i++) {
-    const x = -16 + i * 1.3
-    const top = -0.4 - hash(i, 21) * 0.9
-    parts.push({ k: 'box', p: [x, (top - 2.5) / 2, 12.9 + hash(i, 22) * 0.3], s: [1.3, top + 2.5, 0.9], c: soil[i % 4] })
-  }
-  for (let i = 0; i < 20; i++) {
-    const z = -12 + i * 1.3
-    const top = -0.3 - hash(i, 23) * 0.9
-    parts.push({ k: 'box', p: [16.9 + hash(i, 24) * 0.25, (top - 2.5) / 2, z], s: [0.9, top + 2.5, 1.3], c: soil[(i + 2) % 4] })
-  }
   // 가운데 모임 자리 바닥 띠 (가구 없이 넓게)
-  const band = '#dcc6a5'
-  const r = { x0: -9, x1: 8, z0: -6, z1: 6.5 }
+  // 가운데 모임 자리: 넓은 회색 카펫 (가구 없이)
   parts.push(
-    { k: 'box', p: [(r.x0 + r.x1) / 2, 0.012, r.z0], s: [r.x1 - r.x0, 0.02, 0.22], c: band },
-    { k: 'box', p: [(r.x0 + r.x1) / 2, 0.012, r.z1], s: [r.x1 - r.x0, 0.02, 0.22], c: band },
-    { k: 'box', p: [r.x0, 0.012, (r.z0 + r.z1) / 2], s: [0.22, 0.02, r.z1 - r.z0], c: band },
-    { k: 'box', p: [r.x1, 0.012, (r.z0 + r.z1) / 2], s: [0.22, 0.02, r.z1 - r.z0], c: band },
+    { p: [-0.5, 0.02, 0.25], s: [17.4, 0.04, 12.9], c: '#a9b4ca', rad: 0.02 },
+    { p: [-0.5, 0.035, 0.25], s: [16.9, 0.04, 12.4], c: '#b9c3d7', rad: 0.02 },
   )
   return parts
 })()
@@ -746,7 +731,7 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
 const VIEW = new Vector3(1, 0.92, 1.12).normalize()
 const CENTER = new Vector3(0, 1.4, 0.6)
 const view: RoomView = { zoom: 1, free: null }
-const loungeBaseZoom = (w: number, h: number, portrait: boolean) => (portrait ? Math.min(w / 18, h / 26) : Math.min(w / 44, h / 30))
+const loungeBaseZoom = (w: number, h: number, portrait: boolean) => (portrait ? Math.min(w / 18, h / 26) : Math.min(w / 46, h / 32))
 
 
 // ---------------------------------------------------------------- 분위기용 사람들 (실제 입주민 아님, 이름표 없음)

@@ -429,13 +429,15 @@ button.small {
 }
 .chip {
   pointer-events: auto;
-  background: #fffaf0e6;
-  color: #5b3f24;
+  display: inline-flex;
+  align-items: center;
+  background: #fffdf8f2;
+  color: #2f2620;
   font-weight: 800;
-  font-size: 14px;
-  padding: 8px 14px;
+  font-size: 16px;
+  padding: 10px 20px;
   border-radius: 999px;
-  box-shadow: 0 4px 14px #0003;
+  box-shadow: 0 6px 18px #5b3f2422, 0 1px 3px #5b3f2414;
 }
 .chip.button {
   min-height: 36px;
@@ -447,10 +449,10 @@ button.small {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 0 14px 0 11px;
-  border-radius: 12px;
-  border: 2px solid #ffffffcc;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  border-radius: 14px;
+  border: 1.5px solid transparent;
   font: inherit;
   font-size: 14px;
   font-weight: 800;
@@ -460,17 +462,24 @@ button.small {
 }
 .head-btn.out {
   background: #4a3424;
+  border-color: #4a3424;
   color: #fff6e6;
-  box-shadow: 0 3px 0 #2a1d14, 0 6px 14px #0004;
+  box-shadow: 0 6px 16px #2a1d1433;
 }
 .head-btn.lift {
-  background: #b85c2c;
-  color: #fff6e6;
-  box-shadow: 0 3px 0 #7a3a1a, 0 6px 14px #0004;
+  background: #fffdf8;
+  border-color: #d8cab6;
+  color: #2f2620;
+  box-shadow: 0 6px 16px #5b3f2418;
+}
+.head-btn.out:hover:not(:disabled) {
+  background: #3b291c;
+}
+.head-btn.lift:hover:not(:disabled) {
+  background: #fff4e4;
 }
 .head-btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #2a1d14, 0 3px 8px #0003;
+  transform: translateY(1px);
 }
 .head-btn:disabled {
   opacity: 0.5;
@@ -694,15 +703,26 @@ button.small {
     padding-bottom: 18px;
   }
 }
-.elevator-sheet .primary,
 .card.warm .primary,
 .floor-screen .primary {
   background: #b85c2c;
 }
-.elevator-sheet .primary:hover:not(:disabled),
 .card.warm .primary:hover:not(:disabled),
 .floor-screen .primary:hover:not(:disabled) {
   background: #a4501f;
+}
+/* 로비·라운지: 짙은 남색 주요 버튼 */
+.elevator-sheet .primary,
+.lobby-screen .primary {
+  background: #1f3a78;
+  color: #fff;
+}
+.elevator-sheet .primary:hover:not(:disabled),
+.lobby-screen .primary:hover:not(:disabled) {
+  background: #182f63;
+}
+.elevator-sheet .primary:disabled {
+  background: #9aa6c2;
 }
 .elevator-sheet .ghost,
 .card.warm .ghost,
@@ -711,8 +731,13 @@ button.small {
   color: #5b3f24;
 }
 .elevator-sheet .price-form input {
-  border-color: #e3cfa8;
-  background: #fffdf8;
+  border: 1.5px solid #d8cab6;
+  background: #fff;
+}
+.elevator-sheet .price-form input:focus {
+  outline: none;
+  border-color: #1f3a78;
+  box-shadow: 0 0 0 3px #1f3a7822;
 }
 .elevator-sheet .hint-line {
   color: #9a4f22;
@@ -739,15 +764,15 @@ button.small {
 .lobby-actions button {
   font-size: 17px;
   padding: 14px 24px;
-  background: #b85c2c;
-  box-shadow: 0 8px 24px #5b3f2455;
+  background: #1f3a78;
+  box-shadow: 0 8px 24px #1f3a7844;
   white-space: nowrap;
   animation: pop 0.18s ease-out;
 }
 .lobby-actions button.soft {
-  background: #fffaf0;
-  color: #8a4a22;
-  border: 2px solid #b85c2c;
+  background: #fffdf8;
+  color: #1f3a78;
+  border: 2px solid #1f3a78;
 }
 .lobby-actions kbd {
   margin-left: 6px;
@@ -774,9 +799,13 @@ button.small {
 }
 
 /* ---------- 3단계: 층 라운지 ---------- */
-.lounge-screen .elevator-head .room {
-  font-weight: 600;
-  color: #8a6a4a;
+.elevator-head .chip .room {
+  font-weight: 500;
+  font-size: 0.88em;
+  color: #8a7a68;
+  margin-left: 14px;
+  padding-left: 14px;
+  border-left: 1px solid #e0d4c3;
 }
 .head-actions {
   display: flex;
@@ -814,8 +843,8 @@ button.small {
 .lounge-bar .near {
   font-size: 16px;
   padding: 12px 22px;
-  background: #b85c2c;
-  box-shadow: 0 8px 24px #5b3f2455;
+  background: #1f3a78;
+  box-shadow: 0 8px 24px #1f3a7844;
   animation: pop 0.18s ease-out;
 }
 .lounge-bar kbd {
@@ -1122,9 +1151,14 @@ button.small {
     border-radius: 18px 18px 0 0;
     box-shadow: 0 -8px 30px #0003;
   }
-  .lounge-screen .elevator-head .chip {
-    font-size: 12px;
-    padding: 6px 10px;
+  .elevator-head .chip {
+    font-size: 13px;
+    padding: 7px 12px;
+    flex-wrap: wrap;
+  }
+  .elevator-head .chip .room {
+    margin-left: 8px;
+    padding-left: 8px;
   }
   .head-actions .chip {
     font-size: 12px;
@@ -1311,9 +1345,9 @@ button.small {
 .desk-speech {
   flex: 1;
   margin: 0;
-  padding: 10px 12px;
+  padding: 10px 14px;
   border-radius: 14px;
-  background: #f6ead6;
+  background: #f8eedf;
   color: #5b3f24;
   font-size: 15px;
   line-height: 1.45;
@@ -1470,4 +1504,207 @@ button.small {
 .elevator-sheet.stock-sheet {
   max-height: 76dvh;
   gap: 6px;
+}
+
+/* ---------- 로비·라운지 다듬기 (디오라마 + 흰 카드 UI) ---------- */
+.elevator-sheet {
+  background: #fffdf9;
+}
+@media (orientation: landscape) and (min-width: 760px) {
+  .elevator-sheet {
+    box-shadow: 0 12px 40px #5b3f2433;
+  }
+}
+.price-ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -2px 0 0;
+  font-size: 14px;
+  color: #3d3530;
+}
+.price-ok svg,
+.price-info svg {
+  flex: none;
+}
+.price-bad {
+  margin: -2px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #c2410c;
+}
+.floor-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #fbeedb;
+  color: #2f2620;
+  font-size: 20px;
+  font-weight: 800;
+}
+.floor-preview svg {
+  flex: none;
+  color: #8a7a68;
+}
+.price-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13.5px;
+  color: #6b6158;
+}
+.price-form .primary {
+  min-height: 52px;
+  font-size: 17px;
+  border-radius: 14px;
+}
+.price-form .fine-print {
+  margin: 0;
+  font-size: 11.5px;
+  color: #9a8c7c;
+  text-align: center;
+}
+
+/* 라운지 아래: 방 상태 알약 + 흰 채팅 바 */
+.room-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  background: #fffdf8f2;
+  color: #3d3530;
+  font-size: 14px;
+  box-shadow: 0 4px 14px #5b3f2420;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.room-pill > button {
+  min-height: 30px;
+  padding: 2px 12px;
+  border: 0;
+  border-left: 1px solid #e0d4c3;
+  border-radius: 0;
+  background: none;
+  color: #1f4fa8;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.room-pill > .who {
+  padding: 2px 12px 2px 0;
+  border: 0;
+  color: #3d3530;
+  font-weight: 500;
+}
+.room-pill > .who:first-child {
+  margin-left: -4px;
+}
+.room-pill .dot-count {
+  margin-left: 4px;
+}
+.chat-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px;
+  border-radius: 999px;
+  background: #fffdf8;
+  box-shadow: 0 8px 24px #5b3f2426, 0 1px 3px #5b3f2414;
+}
+.chat-bar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  padding: 8px 6px;
+  border-left: 1px solid #e8ddce;
+  border-radius: 0;
+  min-height: 0;
+}
+.chat-bar input:focus {
+  outline: none;
+}
+.chat-bar .emoji-toggle {
+  width: 42px;
+  height: 42px;
+  min-height: 0;
+  padding: 0;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 24px;
+  cursor: pointer;
+}
+.chat-bar .emoji-toggle[aria-expanded='true'] {
+  background: #f6ead6;
+}
+.chat-bar .send {
+  flex: none;
+  min-height: 42px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 0;
+  background: #1f3a78;
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  cursor: pointer;
+}
+.chat-bar .send:disabled {
+  background: #1f3a78;
+  opacity: 0.85;
+}
+.emote-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 18px;
+  background: #fffdf8;
+  box-shadow: 0 8px 24px #5b3f2433;
+  animation: pop 0.15s ease-out;
+  max-width: 100%;
+}
+.emote-pop .emote-btn {
+  box-shadow: none;
+  background: #f8f0e4;
+}
+.elevator-sheet.desk-sheet {
+  max-height: 74dvh;
+}
+@media (max-width: 600px) {
+  .room-pill {
+    font-size: 12.5px;
+    padding-left: 12px;
+  }
+  .room-pill > button {
+    padding: 2px 8px;
+  }
+  .room-pill > .who {
+    padding-right: 8px;
+  }
+  .floor-preview {
+    font-size: 17px;
+    padding: 10px 14px;
+  }
+  .desk-speech {
+    font-size: 14px;
+  }
 }
