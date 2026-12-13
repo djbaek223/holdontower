@@ -202,7 +202,9 @@ function LobbyGlass({ bw, bd }: { bw: number; bd: number }) {
   )
 }
 
-/** 흰 간판판 + 회사 로고 (정면 위). 로고는 brandLogo.ts 에서 회사 색·심볼로 그린다 */
+/**
+ * 흰 간판판 + 회사 로고 (정면 위). z 는 그 면에서 가장 튀어나온 구조물(층 띠·간판대·지붕 난간)보다 앞이어야 가려지지 않는다.
+ * 로고는 brandLogo.ts 에서 회사 색·심볼로 그린다 */
 function Sign({ b, y, width, z, curve }: { b: BuildingConfig; y: number; width: number; z: number; /** 둥근 벽이면 반지름: 벽을 따라 휜 띠 간판 */ curve?: number }) {
   // 삼성전자·SK하이닉스 간판처럼 멀리서도 읽히게 크게. 윗변은 원래 자리(y + 기본 높이/2)에 맞춘다
   const w = width * 1.4
@@ -282,7 +284,7 @@ function Slab({ b }: { b: BuildingConfig }) {
       <Prop id={`corp-${b.id}`} parts={parts} />
       <GlassFaces faces={boxFaces(bw, bd, LOBBY_H + 0.15, y1 - 0.15, floors, 1.1)} />
       <LobbyGlass bw={bw + 0.4} bd={bd + 0.4} />
-      <Sign b={b} y={top - 0.6} width={5.4} z={bd / 2 + 0.17} />
+      <Sign b={b} y={top - 0.6} width={5.4} z={bd / 2 + 0.28} />
     </>
   )
 }
@@ -314,7 +316,7 @@ function GlassTower({ b }: { b: BuildingConfig }) {
       <Prop id={`corp-${b.id}`} parts={parts} />
       <GlassFaces faces={boxFaces(bw, bd, LOBBY_H + 0.1, y1 - 0.1, floors, 0.3)} />
       <LobbyGlass bw={w - 0.6} bd={d - 0.6} />
-      <Sign b={b} y={y1 - 1.2} width={5.8} z={bd / 2 + 0.16} />
+      <Sign b={b} y={y1 - 1.2} width={5.8} z={bd / 2 + 0.32} />
     </>
   )
 }
@@ -420,7 +422,7 @@ function Terrace({ b }: { b: BuildingConfig }) {
         )
       })}
       <LobbyGlass bw={w - 0.2} bd={d - 0.2} />
-      <Sign b={b} y={LOBBY_H + tiers[2].f1 * FLOOR_H - 1.0} width={4.6} z={(d - tiers[2].bd) / -2 + (d - 9.6) / 2 + tiers[2].bd / 2 + 0.16} />
+      <Sign b={b} y={LOBBY_H + tiers[2].f1 * FLOOR_H - 1.3} width={4.6} z={(d - tiers[2].bd) / -2 + (d - 9.6) / 2 + tiers[2].bd / 2 + 0.7} />
     </>
   )
 }
@@ -453,7 +455,7 @@ function Mid({ b }: { b: BuildingConfig }) {
         <GlassFaces faces={boxFaces(bw, bd, LOBBY_H + 0.15, y1 - 0.15, floors, 0.5)} />
       </group>
       <LobbyGlass bw={w - 0.2} bd={d - 0.2} />
-      <Sign b={b} y={top - 0.6} width={5.4} z={bd / 2 - 0.2 + 0.17} />
+      <Sign b={b} y={top - 0.6} width={5.4} z={bd / 2 + 0.28} />
     </>
   )
 }

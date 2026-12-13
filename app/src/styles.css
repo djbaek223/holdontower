@@ -1727,3 +1727,12 @@ button.small {
   margin: 4px 0 0; font-size: 11.5px; font-weight: 600; color: #1f3a78;
 }
 .post-floor::before { content: '🏢 '; }
+/* 빌딩 이름표 켜기/끄기 */
+.map-tool.labels {
+  width: 44px;
+  height: 44px;
+  color: #94a3b8;
+}
+.map-tool.labels.on {
+  color: var(--primary);
+}

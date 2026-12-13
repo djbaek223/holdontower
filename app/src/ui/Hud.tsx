@@ -131,6 +131,8 @@ export function Hud({ nickname }: { nickname: string }) {
   const selected = useApp((s) => s.selected)
   const select = useApp((s) => s.select)
   const cameraFree = useApp((s) => s.cameraFree)
+  const showLabels = useApp((s) => s.showLabels)
+  const setShowLabels = useApp((s) => s.setShowLabels)
   const hint = useTouchHint()
 
   return (
@@ -180,6 +182,19 @@ export function Hud({ nickname }: { nickname: string }) {
               ?
             </button>
           )}
+          <button
+            className={`map-tool labels ${showLabels ? 'on' : ''}`}
+            onClick={() => setShowLabels(!showLabels)}
+            aria-pressed={showLabels}
+            aria-label={showLabels ? '빌딩 이름표 숨기기' : '빌딩 이름표 보이기'}
+            title={showLabels ? '빌딩 이름표 숨기기' : '빌딩 이름표 보이기'}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M3 5.5A2.5 2.5 0 0 1 5.5 3h6.6c.66 0 1.3.26 1.77.73l7.4 7.4a2.5 2.5 0 0 1 0 3.54l-6.6 6.6a2.5 2.5 0 0 1-3.54 0l-7.4-7.4A2.5 2.5 0 0 1 3 12.1Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+              <circle cx="8" cy="8" r="1.8" fill="currentColor" />
+              {!showLabels && <path d="M3 21 21 3" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />}
+            </svg>
+          </button>
           <button
             className={`map-tool focus-me ${cameraFree ? 'away' : ''}`}
             onClick={() => {
