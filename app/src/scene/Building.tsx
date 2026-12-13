@@ -143,6 +143,7 @@ function FloorMarkers({ b }: { b: BuildingConfig }) {
 }
 
 export function Building({ b }: { b: BuildingConfig }) {
+  const showLabels = useApp((s) => s.showLabels)
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta)) return // 카메라 조작은 무시
     e.stopPropagation()
@@ -155,18 +156,20 @@ export function Building({ b }: { b: BuildingConfig }) {
       <group position={[b.position[0], 0, b.position[1]]} scale={BUILDING_SCALE} onClick={onClick}>
         {isOffice(b) ? <OfficeBuilding b={b} /> : isCorp(b) ? <CorpBuilding b={b} /> : <Tower b={b} />}
       </group>
-      {/* 마을에서 멀리서도 읽히는 이름표 (입구 앞) */}
-      <Html
-        position={[b.position[0], 2.6, b.position[1] + (MODEL_SIZE.d / 2) * BUILDING_SCALE + 1.2]}
-        center
-        zIndexRange={[5, 0]}
-        style={{ pointerEvents: 'none' }}
-      >
-        <div className="bldg-tag" style={{ borderColor: b.brand.color }}>
-          <i style={{ background: b.brand.color }} />
-          {b.name}
-        </div>
-      </Html>
+      {/* 마을에서 멀리서도 읽히는 이름표 (입구 앞). 오른쪽 아래 이름표 버튼으로 끄고 켠다 */}
+      {showLabels && (
+        <Html
+          position={[b.position[0], 2.6, b.position[1] + (MODEL_SIZE.d / 2) * BUILDING_SCALE + 1.2]}
+          center
+          zIndexRange={[5, 0]}
+          style={{ pointerEvents: 'none' }}
+        >
+          <div className="bldg-tag" style={{ borderColor: b.brand.color }}>
+            <i style={{ background: b.brand.color }} />
+            {b.name}
+          </div>
+        </Html>
+      )}
     </>
   )
 }

@@ -91,6 +91,18 @@ interface AppState {
   /** 카메라가 캐릭터를 따라가지 않는 중 (캐릭터 보기 버튼 표시) */
   cameraFree: boolean
   setCameraFree: (v: boolean) => void
+  /** 마을 빌딩 이름표 보이기 (사용자 설정, 브라우저에 기억) */
+  showLabels: boolean
+  setShowLabels: (v: boolean) => void
+}
+
+const LABELS_KEY = 'sbc.showLabels'
+function readShowLabels() {
+  try {
+    return localStorage.getItem(LABELS_KEY) !== '0'
+  } catch {
+    return true
+  }
 }
 
 /** 화면을 어둡게 덮은 뒤 장면을 바꾸고 다시 밝힌다 (엘리베이터 이동) */
@@ -137,4 +149,13 @@ export const useApp = create<AppState>((set) => ({
   select: (selected) => set({ selected }),
   cameraFree: false,
   setCameraFree: (v) => set((s) => (s.cameraFree === v ? s : { cameraFree: v })),
+  showLabels: readShowLabels(),
+  setShowLabels: (v) => {
+    try {
+      localStorage.setItem(LABELS_KEY, v ? '1' : '0')
+    } catch {
+      // 저장이 막힌 브라우저에서는 이번 접속에서만 유지
+    }
+    set({ showLabels: v })
+  },
 }))
