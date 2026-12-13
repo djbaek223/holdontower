@@ -774,6 +774,16 @@ button.small {
   color: #1f3a78;
   border: 2px solid #1f3a78;
 }
+/* 흰 버튼: 공통 남색 hover(.lobby-screen .primary:hover)가 글씨와 같은 색이라 글씨가 안 보였다 */
+.lobby-actions button.soft:hover:not(:disabled) {
+  background: #e8eefb;
+  color: #1f3a78;
+}
+.lobby-actions button.soft:disabled {
+  background: #fffdf8;
+  color: #9aa6c2;
+  border-color: #9aa6c2;
+}
 .lobby-actions kbd {
   margin-left: 6px;
   font-size: 12px;
