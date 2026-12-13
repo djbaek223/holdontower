@@ -81,8 +81,6 @@ interface AppState {
   /** 층에서 엘리베이터를 타고 1층 로비 엘리베이터 앞으로 */
   toLobby: () => void
   exit: () => void
-  fps: number
-  setFps: (n: number) => void
   /** 이용 제한, 운영자 여부, 차단한 사람 (로그인 뒤 서버에서 읽는다) */
   status: MyStatus
   setStatus: (s: MyStatus) => void
@@ -143,8 +141,6 @@ export const useApp = create<AppState>((set) => ({
   rideTo: (floor) => travel(set, { atFloor: floor }),
   toLobby: () => travel(set, { atFloor: null, lobbyFrom: 'elevator' }),
   exit: () => set({ insideBuilding: null, atFloor: null, fading: false }),
-  fps: 0,
-  setFps: (n) => set({ fps: n }),
   status: { restricted_until: null, is_admin: false, blocked: [] },
   setStatus: (status) => set({ status }),
   crisis: false,

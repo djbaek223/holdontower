@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useEffect } from 'react'
+import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import type { OrthographicCamera, TOUCH } from 'three'
 import { cameraRig, player, useApp } from '../store'
@@ -10,22 +10,6 @@ import { Clouds } from './Clouds'
 import { CameraGestures } from './CameraGestures'
 import { MoveFeedback } from './MoveFeedback'
 import { TownPeers } from './PresencePeers'
-
-/** 0.5초마다 평균 FPS를 store에 기록 (게이트: 모바일 30fps 이상 확인용) */
-function FpsProbe() {
-  const acc = useRef({ t: 0, n: 0 })
-  useFrame((_, dt) => {
-    const a = acc.current
-    a.t += dt
-    a.n++
-    if (a.t >= 0.5) {
-      useApp.getState().setFps(Math.round(a.n / a.t))
-      a.t = 0
-      a.n = 0
-    }
-  })
-  return null
-}
 
 /** 아이소메트릭 시점 방향 (오른쪽 앞 위에서 내려다봄) */
 const VIEW_DIR: [number, number, number] = [1, 0.95, 1.15]
@@ -113,7 +97,6 @@ export function World({ nickname }: { nickname: string }) {
       <MoveFeedback target={townTarget} pos={player.position} />
       <TownPeers />
       <CameraGestures />
-      <FpsProbe />
       <FitCamera />
     </Canvas>
   )

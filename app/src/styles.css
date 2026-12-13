@@ -80,16 +80,6 @@ input:focus-visible {
   padding: 4px 10px;
   border-radius: 999px;
 }
-.topbar .fps {
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  background: #16a34a;
-  padding: 4px 8px;
-  border-radius: 8px;
-}
-.topbar .fps.low {
-  background: var(--danger);
-}
 
 .hint {
   position: fixed;
