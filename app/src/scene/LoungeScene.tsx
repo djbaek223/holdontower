@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
-import { CanvasTexture, Group, Object3D, SRGBColorSpace, Vector3 } from 'three'
+import { CanvasTexture, ExtrudeGeometry, Group, Object3D, RepeatWrapping, SRGBColorSpace, Shape, Vector3 } from 'three'
 import { Prop, hash, type Part } from './lowpoly'
 import { Character, lookOf, useMyLook } from './Player'
 import { pixelTexture, plinth, voxelPlant } from './voxel'
@@ -108,13 +108,84 @@ const BASE: Part[] = (() => {
     ...plinth(-16.3, 16.6, -12.3, 12.6),
   ]
   // 가운데 모임 자리 바닥 띠 (가구 없이 넓게)
-  // 가운데 모임 자리: 넓은 회색 카펫 (가구 없이)
-  parts.push(
-    { p: [-0.5, 0.02, 0.25], s: [17.4, 0.04, 12.9], c: '#a9b4ca', rad: 0.02 },
-    { p: [-0.5, 0.035, 0.25], s: [16.9, 0.04, 12.4], c: '#b9c3d7', rad: 0.02 },
-  )
   return parts
 })()
+
+// ---------------------------------------------------------------- 가운데 카펫
+
+const CARPET = { x: -0.5, z: 0.25, w: 17.4, d: 12.9, r: 1.5 }
+
+/** 모서리가 둥근 사각형 (x, y 평면) */
+function roundedRect(w: number, d: number, r: number) {
+  const s = new Shape()
+  const x = -w / 2
+  const y = -d / 2
+  s.moveTo(x + r, y)
+  s.lineTo(x + w - r, y)
+  s.quadraticCurveTo(x + w, y, x + w, y + r)
+  s.lineTo(x + w, y + d - r)
+  s.quadraticCurveTo(x + w, y + d, x + w - r, y + d)
+  s.lineTo(x + r, y + d)
+  s.quadraticCurveTo(x, y + d, x, y + d - r)
+  s.lineTo(x, y + r)
+  s.quadraticCurveTo(x, y, x + r, y)
+  return s
+}
+
+/** 펠트 카펫 질감: 잔 점(올) + 짧은 섬유 결. 반복해서 깐다 */
+function carpetTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#bec5d2'
+  ctx.fillRect(0, 0, 256, 256)
+  let seed = 11
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  for (let i = 0; i < 9000; i++) {
+    const v = rnd()
+    ctx.fillStyle = v < 0.5 ? `rgba(140,150,166,${0.25 + rnd() * 0.3})` : `rgba(236,239,244,${0.18 + rnd() * 0.3})`
+    ctx.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 1.5, 1 + rnd() * 1.5)
+  }
+  ctx.lineWidth = 1
+  for (let i = 0; i < 1400; i++) {
+    const x = rnd() * 256
+    const y = rnd() * 256
+    const a = rnd() * Math.PI
+    const l = 2 + rnd() * 4
+    ctx.strokeStyle = rnd() < 0.5 ? 'rgba(140,148,162,0.22)' : 'rgba(245,247,250,0.25)'
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l)
+    ctx.stroke()
+  }
+  const t = new CanvasTexture(c)
+  t.colorSpace = SRGBColorSpace
+  t.wrapS = t.wrapT = RepeatWrapping
+  t.repeat.set(0.3, 0.3) // 모양 좌표(월드 단위) 기준: 약 3.3 단위마다 한 장
+  t.anisotropy = 4
+  return t
+}
+
+/** 가운데 모임 자리의 둥근 모서리 펠트 카펫 (가장자리는 살짝 둥글게 말린 두께) */
+function Carpet() {
+  const { geo, edge, tex } = useMemo(() => {
+    const opts = { depth: 0.04, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.06, bevelSegments: 3, curveSegments: 10 }
+    const geo = new ExtrudeGeometry(roundedRect(CARPET.w, CARPET.d, CARPET.r), opts)
+    // 가장자리 띠: 조금 더 짙은 테두리 (한 단 아래)
+    const edge = new ExtrudeGeometry(roundedRect(CARPET.w + 0.18, CARPET.d + 0.18, CARPET.r + 0.09), { ...opts, depth: 0.02 })
+    return { geo, edge, tex: carpetTexture() }
+  }, [])
+  return (
+    <group position={[CARPET.x, 0.008, CARPET.z]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh geometry={edge} receiveShadow>
+        <meshLambertMaterial color="#9aa1ad" />
+      </mesh>
+      <mesh geometry={geo} position={[0, 0, 0.012]} receiveShadow>
+        <meshLambertMaterial map={tex} />
+      </mesh>
+    </group>
+  )
+}
 
 // ---------------------------------------------------------------- 벽
 
@@ -810,6 +881,7 @@ export function LoungeScene({
       <pointLight position={[11, 4.2, -9.5]} color="#ffd59a" intensity={35} distance={10} decay={2} />
 
       <Prop id="lounge:base" parts={BASE} />
+      <Carpet />
       <mesh position={[0.2, 0.005, 0.1]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow onClick={onFloor}>
         <planeGeometry args={[ROOM.x1 - ROOM.x0 + 0.6, ROOM.z1 - ROOM.z0 + 0.2]} />
         <meshLambertMaterial map={floorTex} />
