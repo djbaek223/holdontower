@@ -3,12 +3,12 @@ import type { BuildingConfig } from '../config/buildings'
 import { api, type Residency } from '../lib/api'
 import { calcFloor, floorNumber, floorText, parsePrice } from '../lib/floor'
 
-type View = 'home' | 'price'
+type View = 'home' | 'price' | 'leave'
 
 /**
  * 1층 안내 데스크 (안내원에게 말 걸기).
  *  - 입주 전: 평단가를 내면 층을 배정해 준다
- *  - 입주 후: 평단가 변경 (층이 달라지는 변경은 하루 1번)
+ *  - 입주 후: 평단가 변경 (층이 달라지는 변경은 하루 1번), 평단가 삭제 (= 퇴거)
  * 층은 평단가로만 정해진다 (평단가 = 층). 엘리베이터는 언제나 '내 층 ↔ 로비'만 오간다.
  */
 export function DeskDialog({
@@ -20,7 +20,7 @@ export function DeskDialog({
 }: {
   b: BuildingConfig
   res: Residency | null
-  onResidency: (r: Residency) => void
+  onResidency: (r: Residency | null) => void
   onClose: () => void
   onGoElevator: () => void
 }) {
@@ -51,6 +51,21 @@ export function DeskDialog({
       (r) => (res ? `평단가를 바꿨어요. 지금 층은 ${floorText(r.floor, b)}이에요.` : `${floorText(r.floor, b)}으로 배정했어요. 엘리베이터를 타면 바로 올라가요.`),
     )
 
+  const leave = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api.leaveBuilding(b.id)
+      onResidency(null)
+      setDone('평단가를 지웠어요. 다시 입주하시려면 평단가를 알려 주세요.')
+      setView('price')
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const speech = done ?? (res ? `${floorText(res.floor, b)} 입주민이시군요! 무엇을 도와드릴까요?` : '어서 오세요! 평단가를 알려주시면 층을 배정해 드릴게요.')
 
   return (
@@ -71,6 +86,24 @@ export function DeskDialog({
           </button>
           <button className="ghost" onClick={() => setView('price')}>
             평단가 변경
+          </button>
+          <button className="ghost danger-text" onClick={() => setView('leave')}>
+            평단가 삭제
+          </button>
+        </div>
+      )}
+
+      {view === 'leave' && res && (
+        <div className="panel leave-desk">
+          <p className="sub">
+            평단가를 지우면 {b.name} 빌딩에서 퇴거해요. {floorText(res.floor, b)} 라운지에 들어갈 수 없고, 다시 입주하려면 평단가를 새로 입력해야 해요. 올린 소식은 그대로 남아요.
+          </p>
+          <p className="todo">다시 입주할 때 층이 달라지면 평단가 변경처럼 하루 1번으로 쳐요.</p>
+          <button className="primary danger" onClick={leave} disabled={busy}>
+            {busy ? '지우는 중…' : '평단가 지우기'}
+          </button>
+          <button className="ghost" onClick={() => setView('home')} disabled={busy}>
+            돌아가기
           </button>
         </div>
       )}
