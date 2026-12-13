@@ -9,21 +9,23 @@ describe('calcFloor (PRD 3장)', () => {
   it('삼성전자 평단 17만 원 → 17층', () => {
     expect(calcFloor(170_000, samsung)).toEqual({ kind: 'floor', floor: 17, merged: false })
   })
-  it('소수점 내림: 179,999원 → 17층', () => {
-    expect(calcFloor(179_999, samsung)).toMatchObject({ floor: 17 })
+  it('소수점 반올림: 174,999원 → 17층, 175,000·175,900원 → 18층', () => {
+    expect(calcFloor(174_999, samsung)).toMatchObject({ floor: 17 })
+    expect(calcFloor(175_000, samsung)).toMatchObject({ floor: 18 })
+    expect(calcFloor(175_900, samsung)).toMatchObject({ floor: 18 })
   })
   it('1층 단위 미만 → 1층', () => {
-    expect(calcFloor(5_000, samsung)).toMatchObject({ kind: 'floor', floor: 1 })
+    expect(calcFloor(4_000, samsung)).toMatchObject({ kind: 'floor', floor: 1 })
   })
-  it('삼성전자 하단 통합: 11만 원 미만은 1층, 11만 원부터 11층 (1층 단위)', () => {
-    expect(calcFloor(109_999, samsung)).toMatchObject({ floor: 1, merged: true })
-    expect(calcFloor(110_000, samsung)).toMatchObject({ floor: 11, merged: false })
+  it('삼성전자 하단 통합: 10.5만 원 미만은 1층, 10.5만 원부터 11층 (1층 단위)', () => {
+    expect(calcFloor(104_999, samsung)).toMatchObject({ floor: 1, merged: true })
+    expect(calcFloor(105_000, samsung)).toMatchObject({ floor: 11, merged: false })
   })
-  it('SK하이닉스: 61만 원 미만은 1층, 그 위는 10층 단위 블록의 맨 위 층', () => {
-    expect(calcFloor(609_999, hynix)).toMatchObject({ floor: 1, merged: true })
-    expect(calcFloor(610_000, hynix)).toMatchObject({ floor: 70 })
-    expect(calcFloor(709_999, hynix)).toMatchObject({ floor: 70 })
-    expect(calcFloor(710_000, hynix)).toMatchObject({ floor: 80 })
+  it('SK하이닉스: 60.5만 원 미만은 1층, 그 위는 10층 단위 블록의 맨 위 층', () => {
+    expect(calcFloor(604_999, hynix)).toMatchObject({ floor: 1, merged: true })
+    expect(calcFloor(605_000, hynix)).toMatchObject({ floor: 70 })
+    expect(calcFloor(704_999, hynix)).toMatchObject({ floor: 70 })
+    expect(calcFloor(705_000, hynix)).toMatchObject({ floor: 80 })
     expect(calcFloor(1_165_000, hynix)).toMatchObject({ floor: 120 })
   })
   it('최고층 초과 → 옥상', () => {

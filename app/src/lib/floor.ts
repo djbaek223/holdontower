@@ -12,7 +12,7 @@ const stepOf = (rules: FloorRules) => Math.max(1, rules.floorStep ?? 1)
 
 /**
  * 평단가 → 표시 층
- * 1) 층 = 평단가 ÷ 층 단위, 소수점 내림
+ * 1) 층 = 평단가 ÷ 층 단위, 소수점 반올림 (175,900원 → 18층)
  * 2) 1층 단위 미만이면 1층
  * 3) 통합 저층(1 ~ mergedFloorMax)은 표시 층 1층
  * 4) 최고층을 넘으면 옥상(펜트하우스)
@@ -22,7 +22,7 @@ export function calcFloor(avgPrice: number, rules: FloorRules): FloorResult {
   if (!Number.isFinite(avgPrice) || avgPrice <= 0) {
     throw new RangeError('평단가는 0보다 큰 숫자여야 합니다')
   }
-  const raw = Math.max(1, Math.floor(avgPrice / rules.floorUnit))
+  const raw = Math.max(1, Math.round(avgPrice / rules.floorUnit))
   if (raw > rules.maxFloor) return { kind: 'penthouse' }
   if (raw <= rules.mergedFloorMax) return { kind: 'floor', floor: 1, merged: rules.mergedFloorMax > 1 }
   const step = stepOf(rules)
