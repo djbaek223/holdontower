@@ -1226,6 +1226,37 @@ button.small {
   font-size: 15px;
   color: #5b3f24;
 }
+.price-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.price-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px dashed rgba(0, 0, 0, 0.1);
+}
+.price-list li:last-child {
+  border-bottom: none;
+}
+.price-name {
+  font-weight: 600;
+}
+.price-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.price-floor {
+  grid-column: 1 / -1;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
 .block-list {
   list-style: none;
   padding: 0;
