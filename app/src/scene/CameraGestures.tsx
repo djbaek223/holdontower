@@ -29,7 +29,7 @@ const INERTIA_STOP_PX = 25
 /** 캐릭터 보기: 카메라를 캐릭터로 옮기는 시간 */
 const FOCUS_MS = 400
 /** 캐릭터를 따라가기 시작하는 확대 배율 (Player 의 추적 공식에서 follow = 1 이 되는 값) */
-const FOLLOW_ZOOM = 1.8
+const FOLLOW_ZOOM = 3.8
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 

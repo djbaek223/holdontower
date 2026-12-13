@@ -9,7 +9,19 @@
  * 다른 파일을 import 하지 않는다 (Vercel 에서 그대로 실행되도록). vite 개발 서버도 이 파일을 쓴다.
  */
 
-export const SYMBOLS = ['005930.KS', '000660.KS']
+// app/src/config/buildings.ts 의 ticker 와 같다
+export const SYMBOLS = [
+  '005930.KS', // 삼성전자
+  '000660.KS', // SK하이닉스
+  '402340.KS', // SK스퀘어
+  '373220.KS', // LG에너지솔루션
+  '009150.KS', // 삼성전기
+  '207940.KS', // 삼성바이오로직스
+  '005380.KS', // 현대자동차
+  '032830.KS', // 삼성생명
+  '105560.KS', // KB금융
+  '068270.KS', // 셀트리온
+]
 
 /**
  * Yahoo chart API 응답 → 앱이 쓰는 모양.

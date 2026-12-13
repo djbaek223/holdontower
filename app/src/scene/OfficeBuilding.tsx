@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { DoubleSide, MeshBasicMaterial, Mesh, MeshStandardMaterial } from 'three'
 import type { BuildingConfig } from '../config/buildings'
-import { BUILDING_SIZE, LOBBY_H } from './layout'
+import { MODEL_SIZE, LOBBY_H } from './layout'
 import { officeGlassTexture, repeated, voxelTileTexture } from './patterns'
 import { multiColorTextTexture, textTexture } from './textTexture'
 import { Prop, type Part } from './lowpoly'
@@ -21,7 +21,7 @@ import { MODELS, WithModel, useModel } from './models'
  * 층 수와 높이는 무관하다 (평단가 층은 엘리베이터·층 화면으로 보여 준다).
  */
 
-const { w, d } = BUILDING_SIZE
+const { w, d } = MODEL_SIZE
 const FRONT = d / 2
 const RIGHT = w / 2
 const FLOORS = 4 // 로비 위 사무실 층

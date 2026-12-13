@@ -60,7 +60,7 @@ try {
   a.room.send('move', { x: 999, z: -999, yaw: 0 })
   a.room.send('move', { x: 'abc', z: null, yaw: 0 })
   await sleep(300)
-  ok(find(b.seen, 'A')!.x === 58 && find(b.seen, 'A')!.z === -46, '섬 밖 좌표는 서버가 섬 범위로 맞추고, 숫자가 아닌 값은 무시한다')
+  ok(find(b.seen, 'A')!.x === 128 && find(b.seen, 'A')!.z === -101, '섬 밖 좌표는 서버가 섬 범위로 맞추고, 숫자가 아닌 값은 무시한다')
 
   // 채팅·이모트: 다른 사람에게 가지 않고, 보낸 클라이언트는 서버가 끊는다 (앱은 마을에서 보내지 않는다)
   const x = await join('X')

@@ -1,15 +1,17 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
+import { Html } from '@react-three/drei'
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { BuildingConfig } from '../config/buildings'
 import { player, useApp } from '../store'
 import { clickBlocked, reportInteraction } from './touchGesture'
-import { BUILDING_SIZE, FLOOR_H, LOBBY_H, ROOF_H, buildingHeight, entrancePoint, stackedFloorCount } from './layout'
+import { BUILDING_SCALE, MODEL_SIZE, FLOOR_H, LOBBY_H, ROOF_H, buildingHeight, entrancePoint, stackedFloorCount } from './layout'
 import { interiorTexture, repeated } from './patterns'
 import { textTexture } from './textTexture'
 import { Prop, hash, type Part } from './lowpoly'
 import { OfficeBuilding } from './OfficeBuilding'
-import { isOffice } from './buildingDesign'
+import { isCorp, isOffice } from './buildingDesign'
+import { CorpBuilding } from './CorpBuilding'
 
 const tmp = new Object3D()
 const tmpColor = new Color()
@@ -28,7 +30,7 @@ const LIT = ['#ffe29a', '#ffd27a']
  * 창문 전체가 인스턴스 메시 하나 = 드로우콜 하나.
  */
 function Windows({ b }: { b: BuildingConfig }) {
-  const { w, d } = BUILDING_SIZE
+  const { w, d } = MODEL_SIZE
   const floors = stackedFloorCount(b)
   const ref = useRef<InstancedMesh>(null)
   const PER_SIDE = 4
@@ -73,7 +75,7 @@ function Windows({ b }: { b: BuildingConfig }) {
 
 /** 타워의 고정 블록 (외벽, 층 띠, 기둥, 로비, 옥상)을 하나의 메시로 */
 function towerBlocks(b: BuildingConfig): Part[] {
-  const { w, d } = BUILDING_SIZE
+  const { w, d } = MODEL_SIZE
   const pal = PALETTE[b.style.wall]
   const floors = stackedFloorCount(b)
   const stackH = floors * FLOOR_H
@@ -127,7 +129,7 @@ function FloorMarkers({ b }: { b: BuildingConfig }) {
     for (let f = Math.ceil(first / 10) * 10; f <= b.maxFloor; f += 10) if (f !== first) list.push(f)
     return list
   }, [b])
-  const { w, d } = BUILDING_SIZE
+  const { w, d } = MODEL_SIZE
   return (
     <>
       {floors.map((f) => (
@@ -149,15 +151,29 @@ export function Building({ b }: { b: BuildingConfig }) {
     player.target = entrancePoint(b)
   }
   return (
-    <group position={[b.position[0], 0, b.position[1]]} onClick={onClick}>
-      {isOffice(b) ? <OfficeBuilding b={b} /> : <Tower b={b} />}
-    </group>
+    <>
+      <group position={[b.position[0], 0, b.position[1]]} scale={BUILDING_SCALE} onClick={onClick}>
+        {isOffice(b) ? <OfficeBuilding b={b} /> : isCorp(b) ? <CorpBuilding b={b} /> : <Tower b={b} />}
+      </group>
+      {/* 마을에서 멀리서도 읽히는 이름표 (입구 앞) */}
+      <Html
+        position={[b.position[0], 2.6, b.position[1] + (MODEL_SIZE.d / 2) * BUILDING_SCALE + 1.2]}
+        center
+        zIndexRange={[5, 0]}
+        style={{ pointerEvents: 'none' }}
+      >
+        <div className="bldg-tag" style={{ borderColor: b.brand.color }}>
+          <i style={{ background: b.brand.color }} />
+          {b.name}
+        </div>
+      </Html>
+    </>
   )
 }
 
 /** 층 모듈을 층 수만큼 쌓은 타워 (SK하이닉스) */
 function Tower({ b }: { b: BuildingConfig }) {
-  const { w, d } = BUILDING_SIZE
+  const { w, d } = MODEL_SIZE
   const top = buildingHeight(b)
   const blocks = useMemo(() => towerBlocks(b), [b])
   const lobbyGlass = useMemo(() => repeated(interiorTexture(), 2, 1), [])
