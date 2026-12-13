@@ -14,6 +14,10 @@ const hitB = new Vector3()
 const shift = new Vector3()
 const offset = new Vector3()
 const UP = new Vector3(0, 1, 0)
+/** 지도 이동 버튼 속도 (화면 픽셀/초) */
+const NUDGE_PX = 520
+const screenRight = new Vector3()
+const screenUp = new Vector3()
 const pivot = new Vector3()
 
 /** 팬 관성: 손을 뗀 뒤 미끄러지는 정도 (클수록 빨리 멈춘다, 1/초) */
@@ -205,6 +209,33 @@ export function CameraGestures() {
       inertia.vx *= f
       inertia.vz *= f
       if (Math.hypot(inertia.vx, inertia.vz) * camera.zoom < INERTIA_STOP_PX) inertia.on = false
+    }
+    // 지도 이동 버튼: 누르고 있는 화면 방향으로 일정한 속도로 (화면 기준 초당 NUDGE_PX 픽셀)
+    {
+      const held = cameraRig.nudge.x || cameraRig.nudge.y
+      const n = held ? cameraRig.nudge : performance.now() < cameraRig.tap.until ? cameraRig.tap : null
+      if (n && (n.x || n.y)) {
+        if (!cameraRig.free) {
+          cameraRig.free = true
+          cameraRig.focusing = false
+          cameraRig.focusRequested = false
+          useApp.getState().setCameraFree(true)
+        }
+        inertia.on = false
+        // 화면 오른쪽·위쪽을 땅 위 방향으로 (위쪽 = 카메라가 바라보는 방향)
+        screenRight.setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize()
+        screenUp.subVectors(controls.target, camera.position).setY(0).normalize()
+        const step = (NUDGE_PX * Math.min(rawDt, 0.05)) / camera.zoom
+        const t = controls.target
+        const dx = (screenRight.x * n.x + screenUp.x * n.y) * step
+        const dz = (screenRight.z * n.x + screenUp.z * n.y) * step
+        const nx = Math.max(-ISLAND.halfX, Math.min(ISLAND.halfX, t.x + dx))
+        const nz = Math.max(-ISLAND.halfZ, Math.min(ISLAND.halfZ, t.z + dz))
+        shift.set(nx - t.x, 0, nz - t.z)
+        camera.position.add(shift)
+        t.add(shift)
+        controls.update()
+      }
     }
     if (cameraRig.focusRequested) {
       inertia.on = false

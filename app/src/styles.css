@@ -1736,3 +1736,42 @@ button.small {
 .map-tool.labels.on {
   color: var(--primary);
 }
+
+/* 지도 이동 버튼 (상하좌우): 오른쪽 아래 지도 도구 왼쪽 */
+.map-pad {
+  position: fixed;
+  right: 80px;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
+  display: grid;
+  grid-template-columns: repeat(3, 34px);
+  grid-template-rows: repeat(3, 34px);
+  gap: 2px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.map-pad-btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: #ffffffe6;
+  color: #1f3a78;
+  box-shadow: 0 3px 10px #0f172a33;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.map-pad-btn:active {
+  background: var(--primary);
+  color: #fff;
+  transform: scale(0.94);
+}
+.map-pad-btn:focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 2px;
+}
+.map-pad-btn.up { grid-area: 1 / 2; }
+.map-pad-btn.left { grid-area: 2 / 1; }
+.map-pad-btn.right { grid-area: 2 / 3; }
+.map-pad-btn.down { grid-area: 3 / 2; }

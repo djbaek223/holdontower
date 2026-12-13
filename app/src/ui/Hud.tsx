@@ -175,6 +175,9 @@ export function Hud({ nickname }: { nickname: string }) {
         </p>
       )}
 
+      {/* 데스크톱 전용: 마우스 끌기는 회전이라 지도를 옮길 방법이 없다 (터치는 한 손가락으로 옮긴다) */}
+      {!inside && !IS_TOUCH && <MapPad />}
+
       {!inside && (
         <div className="map-tools">
           {IS_TOUCH && !hint.open && (
@@ -230,5 +233,49 @@ export function Hud({ nickname }: { nickname: string }) {
         </button>
       )}
     </>
+  )
+}
+
+/** 지도 이동 버튼 (상하좌우, 데스크톱). 누르고 있으면 계속, 짧게 누르면 조금 움직인다. 화면 기준 방향 */
+const PAD = [
+  { key: 'up', x: 0, y: 1, label: '위쪽 보기', d: 'M12 6 6 14h12z' },
+  { key: 'left', x: -1, y: 0, label: '왼쪽 보기', d: 'M6 12l8-6v12z' },
+  { key: 'right', x: 1, y: 0, label: '오른쪽 보기', d: 'M18 12l-8-6v12z' },
+  { key: 'down', x: 0, y: -1, label: '아래쪽 보기', d: 'M12 18 6 10h12z' },
+] as const
+
+function MapPad() {
+  const stop = () => {
+    cameraRig.nudge = { x: 0, y: 0 }
+  }
+  useEffect(() => stop, [])
+  return (
+    <div className="map-pad" role="group" aria-label="지도 이동">
+      {PAD.map((p) => (
+        <button
+          key={p.key}
+          className={`map-pad-btn ${p.key}`}
+          aria-label={p.label}
+          title={p.label}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            cameraRig.nudge = { x: p.x, y: p.y }
+            cameraRig.tap = { x: p.x, y: p.y, until: performance.now() + 180 }
+          }}
+          onPointerUp={stop}
+          onPointerCancel={stop}
+          onLostPointerCapture={stop}
+          onClick={(e) => {
+            // 키보드(Enter·Space)로 누르면 조금 움직인다
+            if (e.detail === 0) cameraRig.tap = { x: p.x, y: p.y, until: performance.now() + 300 }
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d={p.d} fill="currentColor" />
+          </svg>
+        </button>
+      ))}
+    </div>
   )
 }
