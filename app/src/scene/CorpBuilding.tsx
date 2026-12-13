@@ -215,11 +215,11 @@ function Sign({ b, y, width, z, curve }: { b: BuildingConfig; y: number; width: 
     return (
       <group position={[0, top - h / 2, 0]}>
         <mesh>
-          <cylinderGeometry args={[curve - 0.02, curve - 0.02, h + 0.3, 32, 1, true, -a / 2 - 0.04, a + 0.08]} />
+          <cylinderGeometry args={[curve - 0.06, curve - 0.06, h + 0.3, 32, 1, true, -a / 2 - 0.04, a + 0.08]} />
           <meshLambertMaterial color={frame} />
         </mesh>
         <mesh>
-          <cylinderGeometry args={[curve + 0.02, curve + 0.02, h, 32, 1, true, -a / 2, a]} />
+          <cylinderGeometry args={[curve + 0.04, curve + 0.04, h, 32, 1, true, -a / 2, a]} />
           <meshBasicMaterial map={tex} toneMapped={false} />
         </mesh>
       </group>
@@ -227,7 +227,8 @@ function Sign({ b, y, width, z, curve }: { b: BuildingConfig; y: number; width: 
   }
   return (
     <group position={[0, top - h / 2, z]}>
-      <mesh position={[0, 0, -0.06]}>
+      {/* 테두리 판: 앞면(z -0.05)을 로고 판(z 0)보다 뒤로 띄워 둘이 같은 면에서 겹쳐 깜빡이지 않게 */}
+      <mesh position={[0, 0, -0.11]}>
         <boxGeometry args={[w + 0.3, h + 0.3, 0.12]} />
         <meshLambertMaterial color={frame} />
       </mesh>
@@ -249,7 +250,7 @@ function EntranceSigns({ b }: { b: BuildingConfig }) {
         <planeGeometry args={[4.4, 0.64]} />
         <meshBasicMaterial map={canopy} transparent toneMapped={false} />
       </mesh>
-      <mesh position={[-3.55, 0.45, FRONT + 1.31]}>
+      <mesh position={[-3.55, 0.45, FRONT + 1.36]}>
         <planeGeometry args={[2.0, 0.6]} />
         <meshBasicMaterial map={plaque} toneMapped={false} />
       </mesh>
