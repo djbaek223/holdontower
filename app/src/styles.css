@@ -1806,3 +1806,12 @@ button.small {
 .map-pad-btn.left { grid-area: 2 / 1; }
 .map-pad-btn.right { grid-area: 2 / 3; }
 .map-pad-btn.down { grid-area: 3 / 2; }
+
+/* 안내 데스크: 평단가 삭제 */
+.ghost.danger-text {
+  color: var(--danger);
+}
+.leave-desk .sub {
+  margin: 0;
+  line-height: 1.5;
+}

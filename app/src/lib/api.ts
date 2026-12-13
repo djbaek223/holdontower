@@ -135,6 +135,8 @@ export interface Api {
   claimNickname(nickname: string): Promise<void>
   getResidency(building: BuildingId): Promise<Residency | null>
   enterWithPrice(building: BuildingId, price: number): Promise<Residency>
+  /** 평단가 삭제 = 그 빌딩에서 퇴거 */
+  leaveBuilding(building: BuildingId): Promise<void>
   moveFloor(building: BuildingId, floor: number): Promise<Residency>
   recordMetric(kind: 'first_arrival' | 'crisis', value: number): Promise<void>
   /** 로비 현황판 */
@@ -238,6 +240,9 @@ function supabaseApi(client: SupabaseClient): Api {
     async enterWithPrice(building, price) {
       return toResidency(await rpc<RpcResidency>('enter_with_price', { p_building: building, p_price: Math.floor(price) }))
     },
+    async leaveBuilding(building) {
+      await rpc('leave_building', { p_building: building })
+    },
     async moveFloor(building, floor) {
       return toResidency(await rpc<RpcResidency>('move_floor', { p_building: building, p_floor: floor }))
     },
@@ -309,6 +314,8 @@ type LocalDb = {
   session: Session | null
   nicknames: Record<string, string>
   residencies: Record<string, LocalRow>
+  /** 평단가를 지운 기록 (다시 입주할 때 하루 1번 규칙) */
+  exits?: Record<string, { floor: number; lastMovedAt: string | null }>
   posts?: LocalPost[]
   comments?: LocalComment[]
   reactions?: { post: number; user: string; type: string }[]
@@ -409,7 +416,20 @@ function localApi(): Api {
       const floor = floorNumber(calcFloor(price, b), b)
       const key = `${uid}:${building}`
       const r = db.residencies[key]
-      if (!r) db.residencies[key] = { avgPrice: price, baseFloor: floor, floor, lastMovedAt: null }
+      if (!r) {
+        // 오늘 평단가를 지운 빌딩에 다시 입주: 지우기 전 층과 다르면 평단가 변경처럼 하루 1번
+        const x = db.exits?.[key]
+        let lastMovedAt: string | null = null
+        if (x) {
+          if (floor === x.floor) lastMovedAt = x.lastMovedAt
+          else {
+            if (movesLeft(x.lastMovedAt ? new Date(x.lastMovedAt) : null) < 1) throw new ApiError('no_moves_left')
+            lastMovedAt = new Date().toISOString()
+          }
+          delete db.exits![key]
+        }
+        db.residencies[key] = { avgPrice: price, baseFloor: floor, floor, lastMovedAt }
+      }
       else if (floor === r.floor) Object.assign(r, { avgPrice: price, baseFloor: floor })
       else {
         if (movesLeft(r.lastMovedAt ? new Date(r.lastMovedAt) : null) < 1) throw new ApiError('no_moves_left')
@@ -417,6 +437,16 @@ function localApi(): Api {
       }
       save(db)
       return toRes(building, db.residencies[key])
+    },
+    async leaveBuilding(building) {
+      await wait()
+      const { db, uid } = me()
+      const key = `${uid}:${building}`
+      const r = db.residencies[key]
+      if (!r) throw new ApiError('not_resident')
+      db.exits = { ...(db.exits ?? {}), [key]: { floor: r.floor, lastMovedAt: r.lastMovedAt } }
+      delete db.residencies[key]
+      save(db)
     },
     async moveFloor(building, floor) {
       await wait()
@@ -562,6 +592,7 @@ function localApi(): Api {
       const { db, uid } = me()
       delete db.nicknames[uid]
       for (const k of Object.keys(db.residencies)) if (k.startsWith(`${uid}:`)) delete db.residencies[k]
+      for (const k of Object.keys(db.exits ?? {})) if (k.startsWith(`${uid}:`)) delete db.exits![k]
       db.posts = (db.posts ?? []).filter((p) => p.author !== uid)
       db.comments = (db.comments ?? []).filter((c) => c.author !== uid)
       db.reactions = (db.reactions ?? []).filter((r) => r.user !== uid)
