@@ -192,7 +192,7 @@ const BRANDS: Partial<Record<BuildingId, Brand>> = {
   semco: { mark: samsungOval, markW: 2.6, text: [{ text: '삼성전기', color: C.samsungBlue }] },
   samsungbio: { mark: samsungOval, markW: 2.6, text: [{ text: 'BIOLOGICS', color: C.samsungBlue, latin: true, spacing: 0.06 }] },
   hyundai: { mark: hyundaiH, markW: 1.45, text: [{ text: 'HYUNDAI', color: C.hyundaiNavy, latin: true, spacing: 0.12 }] },
-  samsunglife: { mark: samsungOval, markW: 2.6, text: [{ text: '삼성생명', color: C.samsungBlue }] },
+  samsungcnt: { mark: samsungOval, markW: 2.6, text: [{ text: '삼성물산', color: C.samsungBlue }] },
   kbfinancial: { mark: kbStar, markW: 0.96, text: [{ text: 'KB', color: C.kbGray, latin: true }, { text: '금융그룹', color: C.kbGray, weight: 700 }] },
   celltrion: { mark: celltrionCell, markW: 0.88, text: [{ text: 'CELLTRION', color: celltrionGrad, latin: true, spacing: 0.04 }] },
 }

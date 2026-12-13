@@ -81,8 +81,9 @@ npm run build
 - 마을 실시간: 마을에서 다른 입주민이 걷는 모습이 보인다 (위치·별명만, 대화·이모트 없음). 서버 `town` 방, `src/lib/presence.ts`·`src/scene/PresencePeers.tsx`.
 - 빌딩 1층 로비는 실시간 서버에 붙지 않는다 (나만 있다). NPC 는 안내 데스크 직원 한 명뿐. 서버의 `lobby` 방은 남아 있지만 앱에서 쓰지 않는다.
 - 로비 층 현황판: 엘리베이터 오른쪽 벽. 층별 입주민 수(많은 순)와 최근 24시간 소식 수를 앱 서버(Supabase)에서 읽는다. 누르거나 앞에서 E 를 누르면 자세히 본다. 서버 함수 `supabase/migrations/0004_lobby_board.sql` (0003 다음에 SQL Editor 에서 실행), 테스트 `supabase/tests/board.test.ts`. 라운지처럼 여러 기기에서 보려면 구글 로그인이나 Supabase 익명 로그인이 켜져 있어야 한다
-- 마을 확장: 섬 면적을 약 5배로 키우고 분수 광장 중심으로 시청·풍차·노점·정원·카페·집을 배치했다. 빌딩은 10개(삼성전자, SK하이닉스, SK스퀘어, LG에너지솔루션, 삼성전기, 삼성바이오로직스, 현대자동차, 삼성생명, KB금융, 셀트리온)이며 모두 로비·안내 데스크·층 라운지·주가 TV를 쓴다. 새 빌딩 8개는 `supabase/migrations/0005_more_buildings.sql` 을 SQL Editor 에서 실행해야 입주할 수 있다 (테스트 `supabase/tests/buildings.test.ts`). 새 빌딩의 층 단위(floorUnit)는 프로토타입용 임시 값이다
+- 마을 확장: 섬 면적을 약 5배로 키우고 분수 광장 중심으로 시청·풍차·노점·정원·카페·집을 배치했다. 빌딩은 10개(삼성전자, SK하이닉스, SK스퀘어, LG에너지솔루션, 삼성전기, 삼성바이오로직스, 현대자동차, 삼성물산, KB금융, 셀트리온)이며 모두 로비·안내 데스크·층 라운지·주가 TV를 쓴다. 새 빌딩 8개는 `supabase/migrations/0005_more_buildings.sql` 을 SQL Editor 에서 실행해야 입주할 수 있다 (테스트 `supabase/tests/buildings.test.ts`). 
 - 빌딩 소식: 라운지 게시판은 그 빌딩의 모든 층 입주민이 함께 보는 게시판이다. 글마다 "20층에서 올린 글" 처럼 쓴 층을 표시하고, 다른 층에서도 반응·댓글을 달 수 있다. `supabase/migrations/0006_building_news.sql` 을 0005 다음에 SQL Editor 에서 실행 (테스트 `supabase/tests/buildingNews.test.ts`)
+- 층 단가·구분표 (0007): 모든 종목 1층 = 1만 원. 하단 통합(~mergedFloorMax) 위로는 상단 단위(floorStep) 층씩 한 블록으로 묶고 블록 맨 위 층으로 표시한다 (예: 셀트리온 ~10F, 12F … 34F, 평단 21층 → 22F). 최상위층은 현재 주가 +50%. 삼성생명 빌딩은 삼성물산으로 바꿨다. `supabase/migrations/0007_floor_table.sql` 을 0006 다음에 SQL Editor 에서 실행하면 기존 입주민 층도 새 규칙으로 다시 계산된다 (삼성생명 입주·소식은 삭제). 값은 `src/config/buildings.ts` 와 같아야 하고 `supabase/tests/buildings.test.ts` 가 DB·앱 층 계산이 같은지 검사한다
 - 4단계에서 더한 것: 차단(F8), 위기 표현 감지와 안내(F9), 운영자 검토 화면(`?admin`), 이용 제한, 탈퇴 — `supabase/migrations/0003_stage4_safety.sql`
 
 ## 구조

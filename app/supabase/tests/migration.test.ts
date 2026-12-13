@@ -6,8 +6,6 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { BUILDINGS } from '../../src/config/buildings'
-import { calcFloor, floorButtons, floorNumber } from '../../src/lib/floor'
 
 const SQL = readFileSync(join(__dirname, '../migrations/0001_stage2_entry.sql'), 'utf8')
 const A = '00000000-0000-0000-0000-00000000000a'
@@ -40,22 +38,7 @@ beforeAll(async () => {
   await db.exec(SQL) // 다시 실행해도 안전해야 한다
 })
 
-describe('층 계산이 앱(floor.ts)과 같다', () => {
-  it('여러 평단가에서 calc_floor = calcFloor', async () => {
-    for (const b of BUILDINGS) {
-      for (const price of [1, 9_999, 10_000, 59_999, 60_000, 170_000, 179_999, 300_000, 310_000, 1_009_999, 1_010_000, 1_500_000, 1_510_000, 9_000_000]) {
-        const res = await db.query<{ f: number }>('select public.calc_floor($1, $2, $3, $4) as f', [price, b.floorUnit, b.mergedFloorMax, b.maxFloor])
-        expect(res.rows[0].f, `${b.id} ${price}`).toBe(floorNumber(calcFloor(price, b), b))
-      }
-    }
-  })
-  it('floor_buttons = floorButtons', async () => {
-    for (const b of BUILDINGS) {
-      const res = await db.query<{ a: number[] }>('select public.floor_buttons($1, $2) as a', [b.mergedFloorMax, b.maxFloor])
-      expect(res.rows[0].a).toEqual(floorButtons(b))
-    }
-  })
-})
+// 앱(floor.ts)과 DB 층 계산이 같은지는 최신 규칙(0007, 상단 단위 포함)으로 buildings.test.ts 에서 검사한다.
 
 describe('닉네임', () => {
   it('정하기, 중복 방지 (대소문자 무시), 형식 검사', async () => {
