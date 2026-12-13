@@ -13,7 +13,7 @@ import { Prop, type Part } from './lowpoly'
  *  - glass: 통유리 타워, 모서리 흰 기둥 (LG에너지솔루션·삼성전기)
  *  - round: 원통형 유리 타워 (현대자동차)
  *  - curve: 둥근 모서리 낮은 사옥, 가로 띠 유리 (삼성바이오로직스)
- *  - terrace: 층층이 물러나는 계단식 (삼성생명)
+ *  - terrace: 층층이 물러나는 계단식 (삼성물산)
  *  - mid: 석재·흰 틀 + 유리 중층 (KB금융·셀트리온)
  * 마을 카메라가 돌 수 있으므로 네 면 모두 유리를 붙인다.
  * 정문 양옆 화단의 충돌 영역은 buildingDesign.ts 의 CORP_FRONT_BLOCKS 와 같다.

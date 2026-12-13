@@ -5,7 +5,10 @@ export type FloorResult =
   | { kind: 'floor'; floor: number; merged: boolean }
   | { kind: 'penthouse' }
 
-export type FloorRules = Pick<BuildingConfig, 'floorUnit' | 'mergedFloorMax' | 'maxFloor'>
+export type FloorRules = Pick<BuildingConfig, 'floorUnit' | 'mergedFloorMax' | 'maxFloor'> & { floorStep?: number }
+
+/** 상단 단위 (없으면 1층씩) */
+const stepOf = (rules: FloorRules) => Math.max(1, rules.floorStep ?? 1)
 
 /**
  * 평단가 → 표시 층
@@ -13,6 +16,7 @@ export type FloorRules = Pick<BuildingConfig, 'floorUnit' | 'mergedFloorMax' | '
  * 2) 1층 단위 미만이면 1층
  * 3) 통합 저층(1 ~ mergedFloorMax)은 표시 층 1층
  * 4) 최고층을 넘으면 옥상(펜트하우스)
+ * 5) 통합 위로는 floorStep 층씩 묶어 블록 맨 위 층으로 (2층 단위, 통합 ~10F: 11·12층 → 12층)
  */
 export function calcFloor(avgPrice: number, rules: FloorRules): FloorResult {
   if (!Number.isFinite(avgPrice) || avgPrice <= 0) {
@@ -21,7 +25,9 @@ export function calcFloor(avgPrice: number, rules: FloorRules): FloorResult {
   const raw = Math.max(1, Math.floor(avgPrice / rules.floorUnit))
   if (raw > rules.maxFloor) return { kind: 'penthouse' }
   if (raw <= rules.mergedFloorMax) return { kind: 'floor', floor: 1, merged: rules.mergedFloorMax > 1 }
-  return { kind: 'floor', floor: raw, merged: false }
+  const step = stepOf(rules)
+  const floor = rules.mergedFloorMax + Math.ceil((raw - rules.mergedFloorMax) / step) * step
+  return { kind: 'floor', floor: Math.min(floor, rules.maxFloor), merged: false }
 }
 
 /** "170,000" / "17만" / "17만 5천" 같은 입력을 원 단위 숫자로. 실패 시 null */
@@ -57,10 +63,11 @@ export function floorText(floor: number, rules: FloorRules, opts: { short?: bool
   return opts.short ? `${floor}` : `${floor}층`
 }
 
-/** 엘리베이터 버튼 목록: 1(통합 저층), merged+1 … max, 옥상 */
+/** 엘리베이터 버튼 목록: 1(통합 저층), merged+step, merged+2·step … max, 옥상 */
 export function floorButtons(rules: FloorRules): number[] {
   const list = [1]
-  for (let f = rules.mergedFloorMax + 1; f <= rules.maxFloor; f++) list.push(f)
+  const step = stepOf(rules)
+  for (let f = rules.mergedFloorMax + step; f <= rules.maxFloor; f += step) list.push(f)
   list.push(rules.maxFloor + 1)
   return list
 }

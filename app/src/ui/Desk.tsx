@@ -145,7 +145,10 @@ function PriceForm({
           {price.toLocaleString('ko-KR')}원으로 인식했어요
         </p>
       ) : (
-        <p className="price-info">1층 = {b.floorUnit.toLocaleString('ko-KR')}원이에요</p>
+        <p className="price-info">
+          1층 = {b.floorUnit.toLocaleString('ko-KR')}원이에요
+          {b.floorStep > 1 ? ` · ${b.mergedFloorMax}층 위로는 ${b.floorStep}층씩 묶어요` : ''}
+        </p>
       )}
       {preview && (
         <p className="floor-preview">

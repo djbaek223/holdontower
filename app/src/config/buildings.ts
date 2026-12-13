@@ -1,9 +1,12 @@
 /**
  * 빌딩(종목) 설정. PRD 9장 buildings 테이블과 같은 모양.
- * - floorUnit: 1층 = 몇 원 (PRD 3장: 두 종목 모두 1만 원)
- * - mergedFloorMax: 통합 저층 상한 (이 층 이하는 모두 표시 층 1층)
- * - maxFloor: 빌딩 최고층. 넘으면 옥상(펜트하우스).
- *   PRD에 값이 없어 프로토타입용 임시값을 둔다 (오픈 이슈로 확정 필요).
+ * - floorUnit: 1층 = 몇 원 (모든 종목 1만 원)
+ * - mergedFloorMax: 하단 통합 상한 (이 층 이하는 모두 표시 층 1층, "~10F")
+ * - floorStep: 상단 단위. 통합 위로는 이 층 수씩 한 블록으로 묶고 블록 맨 위 층으로 표시
+ *   (예: 통합 1~10F, 2층 단위 → ~10F, 12F, 14F … / 평단 11층·12층 모두 12F)
+ * - maxFloor: 최상위층 (현재 주가 +50% 기준). 넘으면 옥상(펜트하우스).
+ *   (maxFloor - mergedFloorMax) 는 floorStep 의 배수여야 한다.
+ * 값은 2026-12 층 단가·구분표 기준.
  */
 export type BuildingId =
   | 'samsung'
@@ -13,7 +16,7 @@ export type BuildingId =
   | 'semco'
   | 'samsungbio'
   | 'hyundai'
-  | 'samsunglife'
+  | 'samsungcnt'
   | 'kbfinancial'
   | 'celltrion'
 
@@ -29,6 +32,8 @@ export interface BuildingConfig {
   ticker: string
   floorUnit: number
   mergedFloorMax: number
+  /** 상단 단위: 통합 위로 몇 층씩 묶나 (1 이면 한 층씩) */
+  floorStep: number
   maxFloor: number
   /** 마을 내 위치 (빌딩 중심 x, z) */
   position: [number, number]
@@ -65,8 +70,9 @@ export const BUILDINGS: BuildingConfig[] = [
     code: '005930',
     ticker: '005930.KS',
     floorUnit: 10_000,
-    mergedFloorMax: 5,
-    maxFloor: 30, // 평단 31만 원 이상은 옥상 (2단계 확정)
+    mergedFloorMax: 10,
+    floorStep: 1,
+    maxFloor: 27,
     position: [-34, -44.5],
     brand: { color: '#1e4fd6' },
     // 낮은 사무동: 흰 타일 + 파란 유리 커튼월 + 파란 간판 (OfficeBuilding)
@@ -78,8 +84,9 @@ export const BUILDINGS: BuildingConfig[] = [
     code: '000660',
     ticker: '000660.KS',
     floorUnit: 10_000,
-    mergedFloorMax: 100,
-    maxFloor: 150, // 평단 151만 원 이상은 옥상 (2단계 확정)
+    mergedFloorMax: 60,
+    floorStep: 10,
+    maxFloor: 180,
     position: [40, -44.5],
     brand: { color: '#e8253d' },
     // 낮은 사무동: 회색 석재 1층 + 띠 유리 + 흰 간판대(SK 빨강·hynix 주황) (OfficeBuilding)
@@ -91,8 +98,9 @@ export const BUILDINGS: BuildingConfig[] = [
     code: '402340',
     ticker: '402340.KS',
     floorUnit: 10_000,
-    mergedFloorMax: 10,
-    maxFloor: 60, // 프로토타입 임시값 (확정 필요)
+    mergedFloorMax: 30,
+    floorStep: 5,
+    maxFloor: 105,
     position: [-86, 29.5],
     brand: { color: '#e8253d' },
     // 회색 석재 틀 + 유리 7층 + 지붕 기계실
@@ -104,8 +112,9 @@ export const BUILDINGS: BuildingConfig[] = [
     code: '373220',
     ticker: '373220.KS',
     floorUnit: 10_000,
-    mergedFloorMax: 20,
-    maxFloor: 80,
+    mergedFloorMax: 16,
+    floorStep: 2,
+    maxFloor: 50,
     position: [-86, -44.5],
     brand: { color: '#a50034' },
     // 통유리 타워, 둥근 옥상 정원
@@ -117,8 +126,9 @@ export const BUILDINGS: BuildingConfig[] = [
     code: '009150',
     ticker: '009150.KS',
     floorUnit: 10_000,
-    mergedFloorMax: 10,
-    maxFloor: 60,
+    mergedFloorMax: 45,
+    floorStep: 5,
+    maxFloor: 135,
     position: [-86, 66.5],
     brand: { color: '#1e4fd6' },
     // 푸른 유리 타워 (모서리 흰 기둥)
@@ -129,9 +139,10 @@ export const BUILDINGS: BuildingConfig[] = [
     name: '삼성바이오로직스',
     code: '207940',
     ticker: '207940.KS',
-    floorUnit: 50_000,
-    mergedFloorMax: 10,
-    maxFloor: 50,
+    floorUnit: 10_000,
+    mergedFloorMax: 70,
+    floorStep: 10,
+    maxFloor: 220,
     position: [-34, 66.5],
     brand: { color: '#1e4fd6' },
     // 둥근 모서리 낮은 사옥, 가로 띠 유리, 옥상 정원
@@ -143,21 +154,23 @@ export const BUILDINGS: BuildingConfig[] = [
     code: '005380',
     ticker: '005380.KS',
     floorUnit: 10_000,
-    mergedFloorMax: 15,
-    maxFloor: 60,
+    mergedFloorMax: 14,
+    floorStep: 2,
+    maxFloor: 42,
     position: [34, -14.5],
     brand: { color: '#002c5f' },
     // 원통형 유리 타워
     style: { design: 'corp', shape: 'round', floors: 6, wall: 'concrete', trim: '#eef1f5', frame: '#2b2f36', canopy: 'dark', roof: '#9aa3ad' },
   },
   {
-    id: 'samsunglife',
-    name: '삼성생명',
-    code: '032830',
-    ticker: '032830.KS',
+    id: 'samsungcnt',
+    name: '삼성물산',
+    code: '028260',
+    ticker: '028260.KS',
     floorUnit: 10_000,
-    mergedFloorMax: 5,
-    maxFloor: 40,
+    mergedFloorMax: 16,
+    floorStep: 2,
+    maxFloor: 46,
     position: [100, -44.5],
     brand: { color: '#1e4fd6' },
     // 층층이 물러나는 계단식 사옥
@@ -170,7 +183,8 @@ export const BUILDINGS: BuildingConfig[] = [
     ticker: '105560.KS',
     floorUnit: 10_000,
     mergedFloorMax: 5,
-    maxFloor: 40,
+    floorStep: 1,
+    maxFloor: 22,
     position: [34, 66.5],
     brand: { color: '#ffbc00', ink: '#4a4237' },
     // 석재 + 유리 중층 사옥, 나무 루버
@@ -183,7 +197,8 @@ export const BUILDINGS: BuildingConfig[] = [
     ticker: '068270.KS',
     floorUnit: 10_000,
     mergedFloorMax: 10,
-    maxFloor: 50,
+    floorStep: 2,
+    maxFloor: 34,
     position: [104, 29.5],
     brand: { color: '#0058a8' },
     // 흰 틀 + 푸른 유리 중층 사옥, 옥상 정원
