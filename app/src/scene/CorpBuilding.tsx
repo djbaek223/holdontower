@@ -3,7 +3,7 @@ import { CylinderGeometry, MeshBasicMaterial } from 'three'
 import type { BuildingConfig } from '../config/buildings'
 import { LOBBY_H, MODEL_SIZE } from './layout'
 import { officeGlassTexture, repeated } from './patterns'
-import { textTexture } from './textTexture'
+import { brandLogoTexture } from './brandLogo'
 import { Prop, type Part } from './lowpoly'
 
 /**
@@ -202,31 +202,58 @@ function LobbyGlass({ bw, bd }: { bw: number; bd: number }) {
   )
 }
 
-/** 흰 간판판 + 회사 색 이름 (정면 위) */
-function Sign({ b, y, width, z }: { b: BuildingConfig; y: number; width: number; z: number }) {
-  const len = [...b.name].length
-  const tex = useMemo(
-    () => textTexture(b.name, { size: len > 6 ? 92 : 120, width: 1024, height: 200, color: b.brand.color === '#ffbc00' ? '#4a4237' : b.brand.color, bg: '#ffffff' }),
-    [b, len],
-  )
-  const h = width * (200 / 1024)
+/** 흰 간판판 + 회사 로고 (정면 위). 로고는 brandLogo.ts 에서 회사 색·심볼로 그린다 */
+function Sign({ b, y, width, z, curve }: { b: BuildingConfig; y: number; width: number; z: number; /** 둥근 벽이면 반지름: 벽을 따라 휜 띠 간판 */ curve?: number }) {
+  // 삼성전자·SK하이닉스 간판처럼 멀리서도 읽히게 크게. 윗변은 원래 자리(y + 기본 높이/2)에 맞춘다
+  const w = width * 1.4
+  const h = w * 0.3
+  const top = y + (width * 0.215) / 2
+  const tex = useMemo(() => brandLogoTexture(b.id, { width: 1024, height: 307 }), [b])
+  const frame = b.brand.color
+  if (curve) {
+    const a = w / curve
+    return (
+      <group position={[0, top - h / 2, 0]}>
+        <mesh>
+          <cylinderGeometry args={[curve - 0.02, curve - 0.02, h + 0.3, 32, 1, true, -a / 2 - 0.04, a + 0.08]} />
+          <meshLambertMaterial color={frame} />
+        </mesh>
+        <mesh>
+          <cylinderGeometry args={[curve + 0.02, curve + 0.02, h, 32, 1, true, -a / 2, a]} />
+          <meshBasicMaterial map={tex} toneMapped={false} />
+        </mesh>
+      </group>
+    )
+  }
   return (
-    <group position={[0, y, z]}>
+    <group position={[0, top - h / 2, z]}>
       <mesh position={[0, 0, -0.06]}>
-        <boxGeometry args={[width + 0.2, h + 0.2, 0.12]} />
-        <meshLambertMaterial color="#e4e8ee" />
+        <boxGeometry args={[w + 0.3, h + 0.3, 0.12]} />
+        <meshLambertMaterial color={frame} />
       </mesh>
       <mesh>
-        <planeGeometry args={[width, h]} />
+        <planeGeometry args={[w, h]} />
         <meshBasicMaterial map={tex} toneMapped={false} />
       </mesh>
-      {b.brand.color === '#ffbc00' && (
-        <mesh position={[-width / 2 - 0.05, 0, 0.01]}>
-          <planeGeometry args={[0.18, h]} />
-          <meshBasicMaterial color="#ffbc00" />
-        </mesh>
-      )}
     </group>
+  )
+}
+
+/** 정문 차양 위 로고 글자 + 왼쪽 화단 앞 로고 명판 (삼성전자·SK하이닉스 정문처럼) */
+function EntranceSigns({ b }: { b: BuildingConfig }) {
+  const canopy = useMemo(() => brandLogoTexture(b.id, { width: 820, height: 120, bg: 'transparent' }), [b])
+  const plaque = useMemo(() => brandLogoTexture(b.id, { width: 440, height: 130 }), [b])
+  return (
+    <>
+      <mesh position={[0, 4.42, FRONT + 1.55]}>
+        <planeGeometry args={[4.4, 0.64]} />
+        <meshBasicMaterial map={canopy} transparent toneMapped={false} />
+      </mesh>
+      <mesh position={[-3.55, 0.45, FRONT + 1.31]}>
+        <planeGeometry args={[2.0, 0.6]} />
+        <meshBasicMaterial map={plaque} toneMapped={false} />
+      </mesh>
+    </>
   )
 }
 
@@ -318,7 +345,7 @@ function RoundTower({ b }: { b: BuildingConfig }) {
       <mesh position={[0, 1.9, R + 0.05]} material={lobbyGlass}>
         <planeGeometry args={[4.5, 3.0]} />
       </mesh>
-      <Sign b={b} y={y1 - 1.0} width={5.0} z={R + 0.25} />
+      <Sign b={b} y={y1 - 1.0} width={5.0} z={R + 0.25} curve={R + 0.18} />
     </>
   )
 }
@@ -351,7 +378,7 @@ function Curve({ b }: { b: BuildingConfig }) {
         <mesh key={f} geometry={glassGeo} material={mat} position={[0, LOBBY_H + f * FLOOR_H + FLOOR_H / 2, 0]} scale={[1, 1, 0.98]} />
       ))}
       <LobbyGlass bw={w - 0.2} bd={d - 0.2} />
-      <Sign b={b} y={LOBBY_H + FLOOR_H * floors - FLOOR_H / 2} width={6.6} z={R + 0.12} />
+      <Sign b={b} y={LOBBY_H + FLOOR_H * floors - FLOOR_H / 2} width={5.6} z={d / 2 + 0.32} />
     </>
   )
 }
@@ -431,6 +458,15 @@ function Mid({ b }: { b: BuildingConfig }) {
 }
 
 export function CorpBuilding({ b }: { b: BuildingConfig }) {
+  return (
+    <>
+      <CorpBody b={b} />
+      <EntranceSigns b={b} />
+    </>
+  )
+}
+
+function CorpBody({ b }: { b: BuildingConfig }) {
   switch (b.style.shape) {
     case 'slab':
       return <Slab b={b} />

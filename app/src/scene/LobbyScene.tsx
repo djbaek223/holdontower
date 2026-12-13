@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
+import { brandLogoTexture, hasBrandLogo } from './brandLogo'
 import { CanvasTexture, Group, MeshLambertMaterial, NearestFilter, Object3D, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
 import { Prop, hash, type Part } from './lowpoly'
 import { Character, useMyLook, type Look, swingLimbs } from './Player'
@@ -841,7 +842,9 @@ function CompanySign({ building }: { building: BuildingId }) {
             ],
             { size: 150, width: 800, height: 360, bg: '#fdfdfe' },
           )
-        : (() => {
+        : hasBrandLogo(building)
+          ? brandLogoTexture(building, { width: 800, height: 360, bg: '#fdfdfe', stack: true })
+          : (() => {
             const b = getBuilding(building)
             const n = [...b.name].length
             return textTexture(b.name, { size: n > 6 ? 84 : n > 4 ? 120 : 150, width: 800, height: 360, color: b.brand.ink ?? '#ffffff', bg: b.brand.color })
