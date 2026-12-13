@@ -4,7 +4,7 @@ import { Html } from '@react-three/drei'
 import { CanvasTexture, Group, MeshLambertMaterial, NearestFilter, Object3D, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
 import { Prop, hash, type Part } from './lowpoly'
 import { Character, useMyLook, type Look, swingLimbs } from './Player'
-import { voxelPlant } from './voxel'
+import { plinth, voxelPlant } from './voxel'
 import { player } from '../store'
 import { makeNav, type Rect } from './nav'
 import { MoveFeedback, ROOM_Y, showInvalidDestination } from './MoveFeedback'
@@ -150,9 +150,7 @@ export const lift = (parts: Part[], dy: number): Part[] => parts.map((p) => ({ .
 
 const BASE: Part[] = (() => {
   const parts: Part[] = [
-    // 바닥판과 흙 받침
-    { k: 'box', p: [0.3, -0.75, 0.1], s: [27.6, 1.5, 21], c: '#dccab1' },
-    { k: 'box', p: [0.3, -2.0, 0.9], s: [27.8, 1.0, 22.8], c: '#b98d64' },
+    ...plinth(-13.9, 14.3, -10.6, 12.1, 10.6),
     // 정문 앞 계단참 (한 단 낮음)
     { k: 'box', p: [-4.5, -0.85, 11.1], s: [18.6, 1.3, 1.9], c: '#e8dcc9' },
     { k: 'box', p: [-6, -0.18, 11.05], s: [4.6, 0.04, 1.4], c: '#4f6fb0' }, // 웰컴 매트
@@ -160,18 +158,6 @@ const BASE: Part[] = (() => {
     // 오른쪽 가장자리 띠
     { k: 'box', p: [13.55, 0.02, 0.1], s: [0.5, 0.04, 20.4], c: '#ebe0ce' },
   ]
-  // 계단처럼 깎인 흙 블록 (앞쪽·오른쪽)
-  const soil = ['#c49a70', '#b58b62', '#a97f58', '#bb9168']
-  for (let i = 0; i < 22; i++) {
-    const x = -13 + i * 1.3
-    const top = x > 5 ? -0.2 - hash(i, 3) * 0.6 : -1.0 - hash(i, 3) * 0.5
-    parts.push({ k: 'box', p: [x, (top - 2.5) / 2, 12.35 + hash(i, 4) * 0.3], s: [1.3, top + 2.5, 0.9], c: soil[i % 4] })
-  }
-  for (let i = 0; i < 18; i++) {
-    const z = -10 + i * 1.3
-    const top = -0.3 - hash(i, 5) * 0.9
-    parts.push({ k: 'box', p: [14.1 + hash(i, 6) * 0.25, (top - 2.5) / 2, z], s: [0.9, top + 2.5, 1.3], c: soil[(i + 1) % 4] })
-  }
   // 바닥 띠 장식 (입구 → 엘리베이터로 이어지는 테두리)
   const band = '#dcc6a5'
   const r = { x0: -11, x1: 11.6, z0: -8.3, z1: 9 }
@@ -835,7 +821,7 @@ const ZOOM_MIN = 0.75
 const ZOOM_MAX = 3
 /** 기본 배율 대비 확대 배수 (로비를 다시 들어와도 유지) */
 const view: RoomView = { zoom: 1, free: null }
-const lobbyBaseZoom = (w: number, h: number, portrait: boolean) => (portrait ? Math.min(w / 17, h / 24) : Math.min(w / 37, h / 25))
+const lobbyBaseZoom = (w: number, h: number, portrait: boolean) => (portrait ? Math.min(w / 17, h / 24) : Math.min(w / 40, h / 27.5))
 
 
 const LOW_POWER = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 768)

@@ -132,8 +132,41 @@ function PriceForm({
         value={input}
         onChange={(e) => setInput(e.target.value)}
       />
-      <p className="hint-line">
-        {input && !valid ? '숫자로 입력해 주세요. 예: 170000 또는 17만' : preview ? `${floorText(preview, b)}으로 배정돼요` : `1층 = ${b.floorUnit.toLocaleString()}원`}
+      {input && !valid ? (
+        <p className="price-bad" role="alert">
+          숫자로 입력해 주세요. 예: 170000 또는 17만
+        </p>
+      ) : valid ? (
+        <p className="price-ok">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <circle cx="9" cy="9" r="9" fill="#2f9e5b" />
+            <path d="M5 9.2 7.8 12 13 6.6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {price.toLocaleString('ko-KR')}원으로 인식했어요
+        </p>
+      ) : (
+        <p className="price-info">1층 = {b.floorUnit.toLocaleString('ko-KR')}원이에요</p>
+      )}
+      {preview && (
+        <p className="floor-preview">
+          <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" fill="currentColor">
+            <rect x="3" y="9" width="9" height="17" rx="1" />
+            <rect x="13" y="2" width="12" height="24" rx="1" />
+            <g fill="#fbeedb">
+              <rect x="5.5" y="12" width="2" height="2" /><rect x="5.5" y="16" width="2" height="2" /><rect x="5.5" y="20" width="2" height="2" />
+              <rect x="16" y="6" width="2" height="2" /><rect x="20" y="6" width="2" height="2" /><rect x="16" y="10" width="2" height="2" /><rect x="20" y="10" width="2" height="2" />
+              <rect x="16" y="14" width="2" height="2" /><rect x="20" y="14" width="2" height="2" /><rect x="17.5" y="20" width="3" height="6" />
+            </g>
+          </svg>
+          {resident && preview !== resident.floor ? `${floorText(preview, b)}으로 이동 예정` : `${floorText(preview, b)} 배정 예정`}
+        </p>
+      )}
+      <p className="price-info">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M8 7v4.2M8 4.6v.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+        다른 입주민에게는 층별 인원수만 보여요
       </p>
       {resident && <p className="todo">평단가를 바꿔 층이 달라지는 건 하루 1번만 할 수 있어요.</p>}
       <button type="submit" className="primary" disabled={!valid || busy}>
@@ -144,7 +177,7 @@ function PriceForm({
           돌아가기
         </button>
       )}
-      <p className="notice">평단가는 자기 신고이며 다른 입주민에게는 층수만 보여요. 이 서비스는 투자 조언이 아닌 커뮤니티입니다.</p>
+      <p className="fine-print">평단가는 자기 신고예요. 이 서비스는 투자 조언이 아닌 커뮤니티입니다.</p>
     </form>
   )
 }

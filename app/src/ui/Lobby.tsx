@@ -142,7 +142,7 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
       />
       <header className="elevator-head">
         <span className="chip">
-          {b.name} · 1층 로비{res ? <span className="room"> · 내 층 {floorText(res.floor, b)}</span> : null}
+          {b.name} · 1층 로비{res ? <span className="room">내 층 {floorText(res.floor, b)}</span> : null}
         </span>
         <HeadButton icon="exit" tone="out" onClick={() => leaveBuilding(b)} disabled={boarding}>
           건물 나가기
