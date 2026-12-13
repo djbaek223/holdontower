@@ -125,7 +125,6 @@ export function Hud({ nickname }: { nickname: string }) {
   const near = useApp((s) => s.nearBuilding)
   const inside = useApp((s) => s.insideBuilding)
   const enter = useApp((s) => s.enter)
-  const fps = useApp((s) => s.fps)
   const isAdmin = useApp((s) => s.status.is_admin)
   const [info, setInfo] = useState(false)
   const selected = useApp((s) => s.selected)
@@ -154,9 +153,6 @@ export function Hud({ nickname }: { nickname: string }) {
             로그아웃
           </button>
         )}
-        <span className={`fps ${fps && fps < 30 ? 'low' : ''}`} title="초당 프레임">
-          {fps} FPS
-        </span>
       </header>
 
       {!inside && !IS_TOUCH && (
