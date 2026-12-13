@@ -10,7 +10,7 @@ import { resolveCollisions } from './townPlan'
 import { blobTexture } from './patterns'
 import { MODELS, WithModel, useModel, vertexColorMaterial } from './models'
 
-const SPEED = 5.2
+const SPEED = 7
 const tmpDir = new Vector3()
 const prev = new Vector3()
 const fwd = new Vector3()

@@ -113,7 +113,7 @@ const BASE: Part[] = (() => {
 
 // ---------------------------------------------------------------- 가운데 카펫
 
-const CARPET = { x: -0.5, z: 0.25, w: 17.4, d: 12.9, r: 1.5 }
+const CARPET = { x: -3.5, z: 0.25, w: 17.4, d: 12.9, r: 1.5 }
 
 /** 모서리가 둥근 사각형 (x, y 평면) */
 function roundedRect(w: number, d: number, r: number) {

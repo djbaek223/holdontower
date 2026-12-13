@@ -78,13 +78,14 @@ function slab(pts: Vector2[], top: number, depth: number, bevel: number): Buffer
   return g
 }
 
+// 섬이 넓어진 만큼 절벽도 두껍게 (층층이 다른 흙색)
 const STRATA = [
-  { inset: 0.3, top: -1.2, depth: 4.6, amp: 0.7, c: '#c99868' },
-  { inset: 1.1, top: -5.8, depth: 4.2, amp: 1.1, c: '#b5865a' },
-  { inset: 2.4, top: -10, depth: 3.8, amp: 1.6, c: '#a0744c' },
-  { inset: 4.8, top: -13.8, depth: 3.2, amp: 2.2, c: '#8a6342' },
-  { inset: 9, top: -17, depth: 3, amp: 2.8, c: '#765237' },
-  { inset: 15, top: -20, depth: 2.6, amp: 3, c: '#63452e' },
+  { inset: 0.4, top: -1.2, depth: 8, amp: 1.0, c: '#c99868' },
+  { inset: 1.6, top: -9, depth: 7.5, amp: 1.6, c: '#b5865a' },
+  { inset: 3.6, top: -16.5, depth: 7, amp: 2.4, c: '#a0744c' },
+  { inset: 7.5, top: -23.5, depth: 6, amp: 3.2, c: '#8a6342' },
+  { inset: 15, top: -29.5, depth: 5.5, amp: 4.2, c: '#765237' },
+  { inset: 26, top: -35, depth: 5, amp: 4.6, c: '#63452e' },
 ]
 
 const grassMat = new MeshLambertMaterial({ color: '#8fd062' })
@@ -244,7 +245,7 @@ export function Island() {
       const h = hash(i, 7, 51)
       if (h > 0.18) return
       const sz = 1.2 + h * 8
-      rocks.push({ p: [p.x * 1.005, -2.5 - h * 30, p.y * 1.005], s: [sz, sz * 0.8, sz], r: h * 20, c: h > 0.09 ? '#a39586' : '#8e7d6b' })
+      rocks.push({ p: [p.x * 1.005, -3 - h * 50, p.y * 1.005], s: [sz, sz * 0.8, sz], r: h * 20, c: h > 0.09 ? '#a39586' : '#8e7d6b' })
     })
     return { stones, sand, patches, tufts, flowers, rocks }
   }, [])

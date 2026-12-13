@@ -11,8 +11,8 @@ import { hash, type Placement, type V3 } from './lowpoly'
  * 좌표 단위 1 ≈ 1m, 지면 높이 y = 0.
  */
 
-/** 섬 윤곽 (둥근 사각형) */
-export const ISLAND = { halfX: 58, halfZ: 46, corner: 16 }
+/** 섬 윤곽 (둥근 사각형). 처음 섬(58×46)보다 면적 약 5배 */
+export const ISLAND = { halfX: 128, halfZ: 101, corner: 34 }
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 const rect = (x0: number, x1: number, z0: number, z1: number): Rect => ({ x0, x1, z0, z1 })
@@ -20,99 +20,127 @@ export const inRect = (x: number, z: number, r: Rect, pad = 0) =>
   x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad
 
 // ---------- 길 (돌 포장) ----------
+// 가로 길 4개(뒷길·큰길·앞길·남쪽 길) + 세로 길 3개(가운데·서쪽·동쪽). 빌딩은 모두 길을 보고(+z) 선다.
 
-export const PLAZA = rect(-16, 16, -12, 12)
-export const PATHS: Rect[] = [
-  PLAZA,
-  rect(-3.5, 3.5, -20, -12), // 시청 앞길
-  rect(-48, -16, -2.5, 2.5), // 서쪽 거리
-  rect(16, 48, -2.5, 2.5), // 동쪽 거리
-  rect(-3, 3, 12, 42), // 남쪽 큰길
-  rect(-44, 48, 22, 27), // 남쪽 거리
-  rect(-34, -16, -22, -12), // 삼성전자 앞마당
-  rect(16, 34, -22, -12), // SK하이닉스 앞마당
-  rect(-44.5, -39.5, -9, -2.5), // 풍차 가는 길
-  rect(-43, -34, -26, -22), // 뒤편 왼쪽 부지 진입로
-  rect(34, 43, -26, -22), // 뒤편 오른쪽 부지 진입로
+export const PLAZA = rect(-20, 20, -16, 16)
+const STREETS: Rect[] = [
+  rect(-4, 4, -59, -16), // 시청 앞길
+  rect(-4, 4, 16, 92), // 남쪽 큰길
+  rect(-116, 116, -4, 4), // 동서 큰길
+  rect(-104, 112, -34, -28), // 뒷길 (북쪽 빌딩들 앞)
+  rect(-108, 116, 40, 46), // 앞길
+  rect(-104, 76, 74, 80), // 남쪽 길
+  rect(-66, -60, -34, 80), // 서쪽 길
+  rect(80, 86, -34, 46), // 동쪽 길
 ]
+/** 빌딩 정문 앞마당: 정문에서 앞의 가로 길까지 이어지는 포장 */
+const YARDS: Rect[] = BUILDINGS.map((b) => {
+  const [cx, cz] = b.position
+  const front = cz + BUILDING_SIZE.d / 2
+  const street = STREETS.filter((r) => r.x1 - r.x0 > r.z1 - r.z0 && cx >= r.x0 && cx <= r.x1 && r.z0 >= front - 0.01).sort((p, q) => p.z0 - q.z0)[0]
+  return rect(cx - 4, cx + 4, front - 0.5, street ? street.z0 : front + 4)
+})
+
+export const PATHS: Rect[] = [PLAZA, ...STREETS, ...YARDS]
 export const isPath = (x: number, z: number, pad = 0) => PATHS.some((r) => inRect(x, z, r, pad))
 
 // ---------- 랜드마크와 건물 ----------
 
-export const TOWN_HALL = { p: [0, 0, -28] as V3, w: 18, d: 13 }
-export const WINDMILL: Placement = { p: [-42, 0, -13] }
+export const TOWN_HALL = { p: [0, 0, -66] as V3, w: 18, d: 13 }
+export const WINDMILL: Placement = { p: [-102, 0, -16] }
 export const FOUNTAIN: Placement = { p: [0, 0, 0] }
 
 export type HouseKind = 'blue' | 'orange' | 'green'
 export const HOUSES: (Placement & { roof: HouseKind })[] = [
-  { p: [-30, 0, -7.5], roof: 'blue' },
-  { p: [30, 0, -7.5], roof: 'orange' },
+  { p: [-40, 0, -11.5], roof: 'blue' },
+  { p: [64, 0, -11.5], roof: 'orange' },
+  { p: [-40, 0, 52.5], roof: 'green' },
 ]
-export const CAFE: Placement = { p: [30, 0, 15.5] }
+export const CAFE: Placement = { p: [62, 0, 33.5] }
 export type StallColor = 'red' | 'blue' | 'purple' | 'green'
 export const STALLS: (Placement & { color: StallColor })[] = [
-  { p: [-35, 0, 17.5], color: 'red' },
-  { p: [-28.5, 0, 17.5], color: 'blue' },
-  { p: [-22, 0, 17.5], color: 'purple' },
-  { p: [-15.5, 0, 17.5], color: 'green' },
+  { p: [-52, 0, 36.5], color: 'red' },
+  { p: [-45.5, 0, 36.5], color: 'blue' },
+  { p: [-39, 0, 36.5], color: 'purple' },
+  { p: [-32.5, 0, 36.5], color: 'green' },
 ]
-export const GARDEN = { p: [-38, 0, 35] as V3, w: 14, d: 8 }
-export const SIGNBOARD: Placement = { p: [-11, 0, -17] }
-export const NEWS_BOARD: Placement = { p: [11, 0, -17] }
+export const GARDEN = { p: [-82, 0, 88] as V3, w: 18, d: 9 }
+export const SIGNBOARD: Placement = { p: [-11, 0, -20] }
+export const NEWS_BOARD: Placement = { p: [11, 0, -20] }
 
 // ---------- 빈 부지 (앞으로 건물을 지을 자리) ----------
 
 export type Plot = Rect & { id: string; size: 'M' | 'L'; /** 길과 맞닿은 쪽 (입구) */ open: 'n' | 's' | 'e' | 'w' }
-export const PLOTS: Plot[] = [
-  { id: 'south-west', size: 'L', open: 'n', ...rect(-30, -6, 28.5, 41) },
-  { id: 'south-east', size: 'M', open: 'n', ...rect(7, 21, 28.5, 40) },
-  { id: 'east', size: 'M', open: 'n', ...rect(39, 52, 8, 21.5) },
-  { id: 'east-street', size: 'M', open: 's', ...rect(39, 52, -15, -3.5) },
-  { id: 'back-east', size: 'L', open: 'w', ...rect(43, 54, -38, -20) },
-  { id: 'back-west', size: 'L', open: 'e', ...rect(-54, -43, -38, -20) },
-]
+/** 지금은 빈 부지 없이 빌딩·숲으로 채운다 */
+export const PLOTS: Plot[] = []
 
 // ---------- 소품 배치 ----------
 
 export const BENCHES: Placement[] = [
-  { p: [-9, 0, 9], r: 0 },
-  { p: [9, 0, 9], r: 0 },
-  { p: [-12.5, 0, -2], r: Math.PI / 2 },
-  { p: [12.5, 0, -2], r: -Math.PI / 2 },
+  { p: [-11, 0, 11], r: 0 },
+  { p: [11, 0, 11], r: 0 },
+  { p: [-16, 0, -3], r: Math.PI / 2 },
+  { p: [16, 0, -3], r: -Math.PI / 2 },
+  { p: [-11, 0, -12], r: Math.PI },
+  { p: [11, 0, -12], r: Math.PI },
+  { p: [-7, 0, 60], r: Math.PI / 2 },
+  { p: [7, 0, 60], r: -Math.PI / 2 },
+  { p: [-30, 0, 48.5], r: 0 },
+  { p: [44, 0, 48.5], r: 0 },
+  { p: [-90, 0, 6.5], r: 0 },
+  { p: [100, 0, 6.5], r: 0 },
 ]
 
-export const LAMPS: Placement[] = [
-  [-15, -11],
-  [15, -11],
-  [-15, 11],
-  [15, 11],
-  [-4.4, 18],
-  [4.4, 18],
-  [-4.4, 33],
-  [4.4, 33],
-  [-28, 3.6],
-  [28, 3.6],
-  [-42, 3.6],
-  [42, 3.6],
-  [-10, 20.5],
-  [24, 28],
-  [-4.6, -18],
-  [4.6, -18],
-].map(([x, z]) => ({ p: [x, 0, z] as V3 }))
+/** 가로등: 길을 따라 일정한 간격으로 (양쪽 번갈아) */
+export const LAMPS: Placement[] = (() => {
+  const out: Placement[] = []
+  const near = (x: number, z: number) => out.some((l) => Math.hypot(l.p[0] - x, l.p[2] - z) < 9)
+  const add = (x: number, z: number) => {
+    if (!near(x, z)) out.push({ p: [x, 0, z] })
+  }
+  for (const [x, z] of [
+    [-19, -15],
+    [19, -15],
+    [-19, 15],
+    [19, 15],
+  ])
+    add(x, z)
+  for (const r of STREETS) {
+    const horiz = r.x1 - r.x0 > r.z1 - r.z0
+    const len = horiz ? r.x1 - r.x0 : r.z1 - r.z0
+    for (let t = 8, k = 0; t < len - 4; t += 16, k++) {
+      const side = k % 2 ? 1 : -1
+      const x = horiz ? r.x0 + t : side > 0 ? r.x1 + 0.9 : r.x0 - 0.9
+      const z = horiz ? (side > 0 ? r.z1 + 0.9 : r.z0 - 0.9) : r.z0 + t
+      if (inRect(x, z, PLAZA, 1)) continue
+      add(x, z)
+    }
+  }
+  return out
+})()
 
-/** 꽃밭 (집 앞, 광장 모서리) */
+/** 꽃밭 (집 앞, 광장 모서리, 길가) */
 export const FLOWER_BEDS: Placement[] = [
-  [-37, -5],
-  [-23, -5],
-  [23, -5],
-  [37, -5],
-  [-13.5, -14.5],
-  [13.5, -14.5],
-  [-19, 13.5],
-  [24, 21],
-  [36, 21],
-  [-7, -19.5],
-  [7, -19.5],
+  [-17, -19.5],
+  [17, -19.5],
+  [-23, 13],
+  [23, 13],
+  [-23, -13],
+  [23, -13],
+  [-7, -24],
+  [7, -24],
+  [-48, -6.5],
+  [-32, -6.5],
+  [56, -6.5],
+  [72, -6.5],
+  [-48, 49],
+  [-32, 49],
+  [54, 38],
+  [70, 38],
+  [-7, 70],
+  [7, 70],
+  [-7, 36],
+  [7, 36],
 ].map(([x, z], i) => ({ p: [x, 0, z] as V3, r: (i % 2) * Math.PI }))
 
 // ---------- 충돌 영역 ----------
@@ -184,21 +212,21 @@ export type TreeKind = 'round' | 'tall' | 'pine'
 export const TREES: (Placement & { kind: TreeKind })[] = []
 export const BUSHES: Placement[] = []
 ;(() => {
-  for (let x = -ISLAND.halfX; x <= ISLAND.halfX; x += 4.5) {
-    for (let z = -ISLAND.halfZ; z <= ISLAND.halfZ; z += 4.5) {
+  for (let x = -ISLAND.halfX; x <= ISLAND.halfX; x += 5.5) {
+    for (let z = -ISLAND.halfZ; z <= ISLAND.halfZ; z += 5.5) {
       const jx = x + (hash(x, z, 4) - 0.5) * 3
       const jz = z + (hash(x, z, 5) - 0.5) * 3
       if (!onIsland(jx, jz, 3.5)) continue
       const h = hash(x, z, 3)
-      // 가장자리와 뒤편은 숲, 안쪽은 듬성듬성 (빈 공간을 남긴다)
+      // 가장자리에 조금, 안쪽은 드문드문 (참고 이미지처럼 숲이 아니라 정원수 느낌)
       const edgeDist = Math.min(ISLAND.halfX - Math.abs(jx), ISLAND.halfZ - Math.abs(jz))
-      const density = edgeDist < 9 ? 0.55 : jz < -30 ? 0.5 : 0.12
+      const density = edgeDist < 12 ? 0.3 : jz < -70 ? 0.2 : 0.11
       if (h > density) continue
       if (occupied(jx, jz, 2.6)) {
         if (!occupied(jx, jz, 1) && h < density * 0.5) BUSHES.push({ p: [jx, 0, jz], r: h * 6, s: 0.8 + h })
         continue
       }
-      const kind: TreeKind = jz < -30 || h < density * 0.25 ? 'pine' : h < density * 0.6 ? 'round' : 'tall'
+      const kind: TreeKind = h < density * 0.3 ? 'pine' : h < density * 0.6 ? 'round' : 'tall'
       TREES.push({ p: [jx, 0, jz], r: hash(x, z, 6) * Math.PI * 2, s: 0.85 + hash(x, z, 7) * 0.4, kind })
     }
   }

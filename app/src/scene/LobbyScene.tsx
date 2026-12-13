@@ -828,7 +828,7 @@ const LOW_POWER = typeof window !== 'undefined' && (window.matchMedia?.('(pointe
 
 /**
  * 안내 데스크 뒤 로고판(나무 테) 안의 회사 간판. 회사 로고 도형은 그리지 않고 이름 글씨만 쓴다.
- * 삼성전자 = 파란 판에 흰 "삼성전자" / SK하이닉스 = 흰 판에 "SK"(빨강)·"hynix"(주황). 조명 영향 없이 선명하게.
+ * SK하이닉스 = 흰 판에 "SK"(빨강)·"hynix"(주황), 나머지 = 회사 색 판에 이름 (삼성전자는 파란 판에 흰 글씨). 조명 영향 없이 선명하게.
  */
 function CompanySign({ building }: { building: BuildingId }) {
   const tex = useMemo(
@@ -841,7 +841,11 @@ function CompanySign({ building }: { building: BuildingId }) {
             ],
             { size: 150, width: 800, height: 360, bg: '#fdfdfe' },
           )
-        : textTexture(getBuilding(building).name, { size: 150, width: 800, height: 360, bg: '#1e4fd6' }),
+        : (() => {
+            const b = getBuilding(building)
+            const n = [...b.name].length
+            return textTexture(b.name, { size: n > 6 ? 84 : n > 4 ? 120 : 150, width: 800, height: 360, color: b.brand.ink ?? '#ffffff', bg: b.brand.color })
+          })(),
     [building],
   )
   // 로고판의 뒤 조명 판(x -12.69) 바로 앞에, 조금 작게 붙여 가장자리로 빛이 새어 나오는 뒷조명 간판처럼. 판은 +x 쪽(방 안)을 본다

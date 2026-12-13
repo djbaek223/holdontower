@@ -40,3 +40,7 @@ Vercel 은 오래 열린 WebSocket 서버를 돌릴 수 없어서 Render 에 따
 4. Vercel 의 `VITE_REALTIME_URL` 에 `wss://<서비스>.onrender.com` 을 넣고 앱을 다시 배포한다.
 
 무료 플랜은 15분 동안 접속이 없으면 잠들어, 다음 첫 입장이 30초쯤 걸릴 수 있다.
+
+## 빌딩 추가 시
+
+`src/rules.ts` 의 `BUILDING_IDS` 와 `TOWN_BOUNDS` 를 앱 설정과 맞춘다. 바꾼 뒤에는 Render 에 다시 배포해야 새 빌딩 방에 들어갈 수 있다 (현재 10개 빌딩, 마을 범위 ±128 × ±101).

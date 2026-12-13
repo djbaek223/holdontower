@@ -29,7 +29,7 @@ function FpsProbe() {
 
 /** 아이소메트릭 시점 방향 (오른쪽 앞 위에서 내려다봄) */
 const VIEW_DIR: [number, number, number] = [1, 0.95, 1.15]
-const ISLAND_SPAN = 150 // 화면에 담을 섬 폭 (대각선 기준)
+const ISLAND_SPAN = 320 // 화면에 담을 섬 폭 (대각선 기준)
 
 /** OrbitControls 의 터치 조작 끄기 (TOUCH 값이 아니면 아무것도 하지 않는다) */
 const NO_TOUCH = { ONE: -1 as TOUCH, TWO: -1 as TOUCH }
@@ -52,7 +52,7 @@ function FitCamera() {
     camera.zoom = zoom
     camera.updateProjectionMatrix()
     // 축소는 섬 전체가 보이는 배율보다 조금만 더, 확대는 기존 상한까지
-    if (controls) controls.minZoom = Math.max(2.5, zoom * 0.7)
+    if (controls) controls.minZoom = Math.max(1, zoom * 0.7)
     // 처음 한 번만 (이후 확대·축소는 사용자 조작). controls 는 처음 그린 뒤에 생긴다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [controls])
@@ -72,26 +72,26 @@ export function World({ nickname }: { nickname: string }) {
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       orthographic
       frameloop={inside ? 'never' : 'always'}
-      camera={{ position: [c.x + vx * 100, c.y + vy * 100, c.z + vz * 100], zoom: 10, near: 1, far: 600 }}
+      camera={{ position: [c.x + vx * 100, c.y + vy * 100, c.z + vz * 100], zoom: 10, near: 1, far: 1200 }}
     >
       <primitive attach="background" object={skyTexture()} />
       {/* 따뜻한 오후 햇빛 + 하늘빛 환경광 */}
       <hemisphereLight args={['#e6f2ff', '#a8906a', 1.35]} />
       <directionalLight
-        position={[-45, 95, 55]}
+        position={[-100, 200, 120]}
         intensity={2.1}
         color="#fff1d8"
         castShadow
-        shadow-mapSize={LOW_POWER ? [1024, 1024] : [2048, 2048]}
+        shadow-mapSize={LOW_POWER ? [2048, 2048] : [4096, 4096]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.06}
         shadow-radius={4}
-        shadow-camera-left={-80}
-        shadow-camera-right={80}
-        shadow-camera-top={80}
-        shadow-camera-bottom={-80}
+        shadow-camera-left={-175}
+        shadow-camera-right={175}
+        shadow-camera-top={175}
+        shadow-camera-bottom={-175}
         shadow-camera-near={1}
-        shadow-camera-far={260}
+        shadow-camera-far={520}
       />
       <Clouds />
       <OrbitControls
@@ -103,7 +103,7 @@ export function World({ nickname }: { nickname: string }) {
         enableDamping
         dampingFactor={0.12}
         zoomSpeed={1.8}
-        minZoom={2.5}
+        minZoom={1}
         maxZoom={60}
         minPolarAngle={0.45}
         maxPolarAngle={1.2}
