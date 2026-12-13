@@ -4,12 +4,21 @@ import { Vector3 } from 'three'
 export type Rect = [number, number, number, number]
 export type Bounds = { x0: number; x1: number; z0: number; z1: number }
 
+export type NavOptions = {
+  /** 사각형 말고도 못 가는 곳 (예: 섬 밖) */
+  outside?: (x: number, z: number) => boolean
+}
+
 /**
- * 방 안 걷기: 가구(사각형)를 피해 밀어내기와 격자 A* 길찾기.
- * 로비와 라운지가 같이 쓴다.
+ * 바닥 걷기: 장애물(사각형)을 피해 밀어내기와 격자 A* 길찾기.
+ * 로비·라운지(작은 방)와 마을(넓은 섬)이 같이 쓴다.
+ *  - 격자는 처음 길을 찾을 때 한 번만 만든다.
+ *  - 열린 목록은 이진 힙이라 마을처럼 칸이 수만 개여도 빠르다.
+ *  - 찾은 칸 경로는 '줄 당기기'로 직선이 통하는 지점만 남겨 지그재그 없이 걷는다.
  */
-export function makeNav(blocks: Rect[], bounds: Bounds, radius = 0.42, cell = 0.5) {
+export function makeNav(blocks: Rect[], bounds: Bounds, radius = 0.42, cell = 0.5, opts: NavOptions = {}) {
   const blocked = (x: number, z: number) =>
+    (opts.outside?.(x, z) ?? false) ||
     blocks.some(([x0, x1, z0, z1]) => x > x0 - radius && x < x1 + radius && z > z0 - radius && z < z1 + radius)
 
   /** 가구 안이나 방 밖으로 나가지 않게 밀어낸다 */
@@ -48,20 +57,28 @@ export function makeNav(blocks: Rect[], bounds: Bounds, radius = 0.42, cell = 0.
     }
     return true
   }
+  /** 가장 가까운 빈 칸: 둘레를 한 겹씩 넓혀 가며 찾는다 */
   const nearestFree = (x: number, z: number): [number, number] => {
     const g = grid()
-    let best: [number, number] = [0, 0]
-    let bd = Infinity
-    for (let i = 0; i < GX; i++)
-      for (let j = 0; j < GZ; j++) {
-        if (!g[i + j * GX]) continue
-        const d = (cellX(i) - x) ** 2 + (cellZ(j) - z) ** 2
-        if (d < bd) {
-          bd = d
-          best = [i, j]
+    const ci = Math.min(GX - 1, Math.max(0, Math.round((x - bounds.x0) / cell)))
+    const cj = Math.min(GZ - 1, Math.max(0, Math.round((z - bounds.z0) / cell)))
+    const maxR = Math.max(GX, GZ)
+    for (let r = 0; r <= maxR; r++) {
+      let best: [number, number] | null = null
+      let bd = Infinity
+      for (let i = ci - r; i <= ci + r; i++)
+        for (let j = cj - r; j <= cj + r; j++) {
+          if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue // 이번 둘레만
+          if (i < 0 || j < 0 || i >= GX || j >= GZ || !g[i + j * GX]) continue
+          const d = (cellX(i) - x) ** 2 + (cellZ(j) - z) ** 2
+          if (d < bd) {
+            bd = d
+            best = [i, j]
+          }
         }
-      }
-    return best
+      if (best) return best
+    }
+    return [ci, cj]
   }
 
   /** 시작점에서 목표까지 장애물을 피해 가는 지점 목록 (직선으로 갈 수 있는 곳은 건너뛴다) */
@@ -74,13 +91,20 @@ export function makeNav(blocks: Rect[], bounds: Bounds, radius = 0.42, cell = 0.
     const goal = ti + tj * GX
     const cost = new Float32Array(GX * GZ).fill(Infinity)
     const prev = new Int32Array(GX * GZ).fill(-1)
-    const open: number[] = [start]
+    const closed = new Uint8Array(GX * GZ)
+    // 대각선 이동을 허용하는 격자의 거리 (옥틸): 과대평가하지 않아 최단 경로를 보장한다
+    const h = (c: number) => {
+      const dx = Math.abs((c % GX) - ti)
+      const dz = Math.abs(Math.floor(c / GX) - tj)
+      return Math.max(dx, dz) + (Math.SQRT2 - 1) * Math.min(dx, dz)
+    }
+    const heap = new MinHeap()
     cost[start] = 0
-    const h = (c: number) => Math.hypot((c % GX) - ti, Math.floor(c / GX) - tj)
-    while (open.length) {
-      let bi = 0
-      for (let k = 1; k < open.length; k++) if (cost[open[k]] + h(open[k]) < cost[open[bi]] + h(open[bi])) bi = k
-      const c = open.splice(bi, 1)[0]
+    heap.push(start, h(start))
+    while (heap.size) {
+      const c = heap.pop()
+      if (closed[c]) continue
+      closed[c] = 1
       if (c === goal) break
       const ci = c % GX
       const cj = Math.floor(c / GX)
@@ -91,12 +115,14 @@ export function makeNav(blocks: Rect[], bounds: Bounds, radius = 0.42, cell = 0.
           const nj = cj + dj
           if (ni < 0 || nj < 0 || ni >= GX || nj >= GZ) continue
           const nIdx = ni + nj * GX
-          if (!g[nIdx] || (di && dj && (!g[ci + nj * GX] || !g[ni + cj * GX]))) continue
+          if (!g[nIdx] || closed[nIdx]) continue
+          // 모서리를 비스듬히 가로지르지 않는다
+          if (di && dj && (!g[ci + nj * GX] || !g[ni + cj * GX])) continue
           const nc = cost[c] + (di && dj ? Math.SQRT2 : 1)
           if (nc < cost[nIdx]) {
-            if (cost[nIdx] === Infinity) open.push(nIdx)
             cost[nIdx] = nc
             prev[nIdx] = c
+            heap.push(nIdx, nc + h(nIdx))
           }
         }
     }
@@ -104,17 +130,14 @@ export function makeNav(blocks: Rect[], bounds: Bounds, radius = 0.42, cell = 0.
     const cells: Vector3[] = []
     for (let c = goal; c >= 0; c = prev[c]) cells.unshift(new Vector3(cellX(c % GX), 0, cellZ(Math.floor(c / GX))))
     cells.push(to)
-    // 줄 당기기: 보이는 가장 먼 지점으로 바로 간다
+    // 줄 당기기: 지금 위치에서 직선으로 보이는 가장 먼 칸까지 바로 간다.
+    // 앞쪽부터 보이는 데까지 늘려 가므로 칸이 수백 개여도 직선 검사 횟수가 경로 길이에 비례한다.
     const out: Vector3[] = []
     let cur = from
     let k = 0
     while (k < cells.length) {
       let far = k
-      for (let m = cells.length - 1; m > k; m--)
-        if (clearLine(cur, cells[m])) {
-          far = m
-          break
-        }
+      while (far + 1 < cells.length && clearLine(cur, cells[far + 1])) far++
       out.push(cells[far])
       cur = cells[far]
       k = far + 1
@@ -123,4 +146,51 @@ export function makeNav(blocks: Rect[], bounds: Bounds, radius = 0.42, cell = 0.
   }
 
   return { blocked, resolve, findPath }
+}
+
+/** 우선순위(작을수록 먼저) 이진 힙. 같은 칸이 여러 번 들어갈 수 있고 꺼낼 때 닫힌 칸은 건너뛴다 */
+class MinHeap {
+  private ids: number[] = []
+  private keys: number[] = []
+  get size() {
+    return this.ids.length
+  }
+  push(id: number, key: number) {
+    const { ids, keys } = this
+    let i = ids.length
+    ids.push(id)
+    keys.push(key)
+    while (i > 0) {
+      const p = (i - 1) >> 1
+      if (keys[p] <= key) break
+      ids[i] = ids[p]
+      keys[i] = keys[p]
+      i = p
+    }
+    ids[i] = id
+    keys[i] = key
+  }
+  pop(): number {
+    const { ids, keys } = this
+    const top = ids[0]
+    const lastId = ids.pop()!
+    const lastKey = keys.pop()!
+    const n = ids.length
+    if (n) {
+      let i = 0
+      for (;;) {
+        const l = 2 * i + 1
+        if (l >= n) break
+        const r = l + 1
+        const m = r < n && keys[r] < keys[l] ? r : l
+        if (keys[m] >= lastKey) break
+        ids[i] = ids[m]
+        keys[i] = keys[m]
+        i = m
+      }
+      ids[i] = lastId
+      keys[i] = lastKey
+    }
+    return top
+  }
 }

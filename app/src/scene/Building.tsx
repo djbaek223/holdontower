@@ -3,9 +3,10 @@ import { Html } from '@react-three/drei'
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { BuildingConfig } from '../config/buildings'
-import { player, useApp } from '../store'
+import { useApp } from '../store'
 import { clickBlocked, reportInteraction } from './touchGesture'
 import { BUILDING_SCALE, MODEL_SIZE, FLOOR_H, LOBBY_H, ROOF_H, buildingHeight, entrancePoint, stackedFloorCount } from './layout'
+import { walkTo } from './townNav'
 import { interiorTexture, repeated } from './patterns'
 import { textTexture } from './textTexture'
 import { Prop, hash, type Part } from './lowpoly'
@@ -149,7 +150,7 @@ export function Building({ b }: { b: BuildingConfig }) {
     e.stopPropagation()
     useApp.getState().select({ kind: 'building', id: b.id })
     reportInteraction('tap')
-    player.target = entrancePoint(b)
+    walkTo(entrancePoint(b))
   }
   return (
     <>

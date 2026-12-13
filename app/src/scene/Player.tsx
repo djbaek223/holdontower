@@ -230,11 +230,14 @@ export function Player({ nickname }: { nickname: string }) {
       pos.addScaledVector(tmpDir, SPEED * dt)
       moving = true
     } else if (player.target) {
-      tmpDir.subVectors(player.target, pos)
+      // 거쳐 갈 지점이 남았으면 그곳부터, 다 지나면 최종 목적지로
+      const goal = player.path[0] ?? player.target
+      tmpDir.subVectors(goal, pos)
       tmpDir.y = 0
       const dist = tmpDir.length()
       if (dist < 0.08) {
-        player.target = null
+        if (player.path.length) player.path.shift()
+        else player.target = null
       } else {
         tmpDir.divideScalar(dist)
         pos.addScaledVector(tmpDir, Math.min(dist, SPEED * dt))
@@ -244,6 +247,7 @@ export function Player({ nickname }: { nickname: string }) {
     resolveCollisions(pos)
     // 벽에 막혀 거의 못 움직이면 목표 취소
     if (moving && player.target && pos.distanceToSquared(prev) < 1e-6) player.target = null
+    if (!player.target && player.path.length) player.path.length = 0
     player.moving = moving
 
     g.position.copy(pos)

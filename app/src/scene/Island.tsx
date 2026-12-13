@@ -12,10 +12,11 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { ThreeEvent } from '@react-three/fiber'
-import { player, useApp } from '../store'
+import { useApp } from '../store'
 import { clickBlocked, reportInteraction } from './touchGesture'
 import { Prop, hash, type Part } from './lowpoly'
 import { ISLAND, OBSTACLES, PATHS, PLOTS, inRect, isPath, isWalkable, onIsland, resolveCollisions, type Plot } from './townPlan'
+import { walkTo } from './townNav'
 import { showInvalidDestination } from './MoveFeedback'
 
 // ---------- 섬 윤곽 ----------
@@ -263,7 +264,7 @@ export function Island() {
       return
     }
     resolveCollisions(p)
-    player.target = p
+    walkTo(p)
   }
 
   return (
