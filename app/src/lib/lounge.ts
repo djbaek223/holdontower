@@ -19,7 +19,7 @@ type ServerPlayer = { id: string; nickname: string; x: number; z: number; yaw: n
  * 서버가 입장 자격(입주한 층, 이용 제한)과 채팅 규칙을 다시 확인한다.
  *
  * 아래는 로컬 테스트(?local) 전용: 같은 브라우저 탭끼리 BroadcastChannel 로 맞춘다.
- * 방 이름은 "lounge:빌딩:층:방번호". 한 방이 30명이면 다음 방으로 들어간다 (소식은 층 단위로 공유).
+ * 방 이름은 "lounge:빌딩:층:방번호". 한 방이 30명이면 다음 방으로 들어간다 (소식은 빌딩 전체가 함께 본다).
  *
  * 동기화 방식
  *  - 방 명단(Presence)은 들어올 때 한 번만 등록한다. 움직일 때마다 다시 등록하면
@@ -379,7 +379,7 @@ export class LoungeSession {
     this.emit()
   }
 
-  /** 같은 층 소식이 새로 올라왔다고 방 사람들에게 알린다 (다른 방 사람은 열 때 새로 불러온다) */
+  /** 빌딩 소식이 새로 올라왔다고 방 사람들에게 알린다 (다른 방 사람은 열 때 새로 불러온다) */
   announceNews() {
     if (this.cRoom) this.cRoom.send('news', {})
     else this.ch?.send('news', { id: this.me.id })

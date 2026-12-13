@@ -144,7 +144,17 @@ function Comments({ post, onChanged, notify }: { post: NewsPost; onChanged: () =
   )
 }
 
-function PostCard({ post, onChanged, notify }: { post: NewsPost; onChanged: () => void; notify: (m: string) => void }) {
+function PostCard({
+  post,
+  onChanged,
+  notify,
+  floorLabel,
+}: {
+  post: NewsPost
+  onChanged: () => void
+  notify: (m: string) => void
+  floorLabel?: (floor: number) => string
+}) {
   const [open, setOpen] = useState(false)
   const host = post.source_url ? (() => {
     try {
@@ -160,6 +170,9 @@ function PostCard({ post, onChanged, notify }: { post: NewsPost; onChanged: () =
         <span className="muted">{ago(post.created_at)}</span>
         {post.mine && <span className="badge">내 글</span>}
       </div>
+      {post.floor != null && (
+        <p className="post-floor">{floorLabel ? floorLabel(post.floor) : `${post.floor}층`}에서 올린 글</p>
+      )}
       <p className="post-body">{post.body}</p>
       {post.source_url && (
         <a className="source" href={post.source_url} target="_blank" rel="noopener noreferrer nofollow">
@@ -201,9 +214,10 @@ function PostCard({ post, onChanged, notify }: { post: NewsPost; onChanged: () =
   )
 }
 
-/** 층 소식 게시판 (같은 층 입주민만) */
+/** 빌딩 소식 게시판 (그 빌딩의 모든 층 입주민이 함께 본다. 글마다 쓴 층을 표시) */
 export function NewsPanel({
   title,
+  floorLabel,
   posts,
   error,
   onRefresh,
@@ -212,6 +226,8 @@ export function NewsPanel({
   onClose,
 }: {
   title: string
+  /** 글쓴이 층 표시 (예: 20층, 옥상) */
+  floorLabel?: (floor: number) => string
   posts: NewsPost[] | null
   error: string | null
   onRefresh: () => void
@@ -277,7 +293,7 @@ export function NewsPanel({
           id="news-body"
           rows={3}
           maxLength={NEWS_MAX}
-          placeholder="이 층 이웃과 나눌 소식 (투자 권유·정확한 평단가·개인정보는 올릴 수 없어요)"
+          placeholder="빌딩 이웃과 나눌 소식 (투자 권유·정확한 평단가·개인정보는 올릴 수 없어요)"
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />
@@ -299,15 +315,15 @@ export function NewsPanel({
       {posts === null ? (
         <p className="sub center">불러오는 중…</p>
       ) : posts.length === 0 ? (
-        <p className="sub center">아직 소식이 없어요. 이 층의 첫 소식을 올려 보세요.</p>
+        <p className="sub center">아직 소식이 없어요. 이 빌딩의 첫 소식을 올려 보세요.</p>
       ) : (
         <ul className="posts">
           {posts.map((p) => (
-            <PostCard key={p.id} post={p} onChanged={onRefresh} notify={setNotice} />
+            <PostCard key={p.id} post={p} onChanged={onRefresh} notify={setNotice} floorLabel={floorLabel} />
           ))}
         </ul>
       )}
-      <p className="notice">소식은 같은 층 입주민에게만 보여요. 투자 조언이 아닌 이웃 간 이야기예요.</p>
+      <p className="notice">소식은 이 빌딩의 모든 층 입주민에게 보여요. 투자 조언이 아닌 이웃 간 이야기예요.</p>
     </aside>
   )
 }

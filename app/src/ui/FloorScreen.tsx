@@ -43,7 +43,7 @@ function useFirstArrivalMetric() {
 
 /**
  * 엘리베이터에서 내린 층 = 층 라운지 (PRD F6·F7·F16·F17).
- * 같은 층 사람들과 함께 걷고, 이모트·말풍선 채팅을 하고, 층 소식 게시판을 쓴다.
+ * 같은 층 사람들과 함께 걷고, 이모트·말풍선 채팅을 하고, 빌딩 전체 소식 게시판을 쓴다.
  */
 export function FloorScreen() {
   const id = useApp((s) => s.insideBuilding)
@@ -52,9 +52,9 @@ export function FloorScreen() {
   return <Lounge key={`${id}:${floor}`} b={getBuilding(id)} floor={floor} />
 }
 
-/** 내 층 소식 + 안 읽은 수 (마지막으로 본 글 번호를 브라우저에 기억) */
-function useFloorNews(b: BuildingConfig, floor: number, session: LoungeSession) {
-  const seenKey = `sbc.newsSeen.${b.id}:${floor}`
+/** 빌딩 전체 소식 + 안 읽은 수 (마지막으로 본 글 번호를 브라우저에 기억) */
+function useBuildingNews(b: BuildingConfig, session: LoungeSession) {
+  const seenKey = `sbc.newsSeen.${b.id}`
   const [posts, setPosts] = useState<NewsPost[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [seen, setSeen] = useState(() => Number(localStorage.getItem(seenKey) ?? 0))
@@ -144,7 +144,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
   const [showLog, setShowLog] = useState(false)
   const [emoteOpen, setEmoteOpen] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const news = useFloorNews(b, floor, session)
+  const news = useBuildingNews(b, session)
   const label = floorText(floor, b)
   const shortLabel = floorText(floor, b, { short: true })
 
@@ -250,7 +250,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
         )}
         {near === 'board' && !boardOpen && (
           <button className="primary near" onClick={openBoard}>
-            층 소식 보기 <kbd>E</kbd>
+            빌딩 소식 보기 <kbd>E</kbd>
           </button>
         )}
         {near === 'tv' && !stockOpen && (
@@ -268,7 +268,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
             {session.peers.size ? `이웃 ${session.peers.size}명과 함께 있어요` : '지금 이 방에는 나만 있어요'}
           </button>
           <button onClick={walkToBoard}>
-            층 소식 보기{news.unread ? <span className="dot-count">{news.unread}</span> : null}
+            빌딩 소식 보기{news.unread ? <span className="dot-count">{news.unread}</span> : null}
           </button>
           <button onClick={walkToTv}>주가 보기</button>
         </p>
@@ -319,7 +319,8 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
 
       {boardOpen && (
         <NewsPanel
-          title={`${b.name} ${label} 소식`}
+          title={`${b.name} 전체 층 소식`}
+          floorLabel={(f) => floorText(f, b)}
           posts={news.posts}
           error={news.error}
           onRefresh={news.refresh}
