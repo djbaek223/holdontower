@@ -1722,3 +1722,8 @@ button.small {
 @media (max-width: 600px) { .bldg-tag { font-size: 10.5px; padding: 2px 7px 2px 5px; } }
 .topbar .place { font-weight: 500; opacity: 0.8; }
 @media (max-width: 600px) { .topbar .place { display: none; } }
+/* 빌딩 소식: 글쓴이가 올린 층 */
+.post-floor {
+  margin: 4px 0 0; font-size: 11.5px; font-weight: 600; color: #1f3a78;
+}
+.post-floor::before { content: '🏢 '; }

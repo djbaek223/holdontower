@@ -18,7 +18,7 @@ import { changeOf, kstTime, marketOpen, QUOTE_DELAY_NOTE, won, type Quote } from
 
 /**
  * 층 라운지 (아이소메트릭 단면 디오라마, 30명 이상이 돌아다닐 수 있게 가운데를 비웠다).
- *  왼쪽 안벽 : 층 소식 게시판 + 디지털 안내판, 엘리베이터
+ *  왼쪽 안벽 : 빌딩 소식 게시판 + 디지털 안내판, 엘리베이터
  *  오른쪽 안벽: 독서 코너, 시장 뉴스 TV, 커피 코너
  *  앞·오른쪽 가장자리: 유리 난간, 화단, 벤치. 작은 소파 자리는 오른쪽 앞 구석, 작업 탁자는 오른쪽 난간 쪽에 모았다.
  */
@@ -843,7 +843,7 @@ export function LoungeScene({
   const board = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta, roomGesture)) return
     e.stopPropagation()
-    walkToBoard() // 게시판 앞까지 걸어간다. 도착하면 '층 소식 보기' 버튼이 나온다
+    walkToBoard() // 게시판 앞까지 걸어간다. 도착하면 '빌딩 소식 보기' 버튼이 나온다
   }
   const tv = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta, roomGesture)) return
@@ -917,7 +917,7 @@ export function LoungeScene({
       {/* 게시판 새 소식 표시 */}
       <Html position={[-15.6, 4.95, zc]} center zIndexRange={[11, 0]}>
         <button className={`board-tag ${newCount ? 'new' : ''}`} onClick={walkToBoard}>
-          층 소식{newCount ? ` · 새 글 ${newCount}` : ''}
+          빌딩 소식{newCount ? ` · 새 글 ${newCount}` : ''}
         </button>
       </Html>
 

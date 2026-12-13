@@ -47,7 +47,7 @@ export const ERROR_TEXT: Record<string, string> = {
   link_blocked: '댓글에는 링크를 올릴 수 없어요.',
   invalid_url: '출처는 http(s)로 시작하는 주소로 넣어 주세요.',
   rate_limited: '조금 뒤에 다시 올려 주세요.',
-  not_on_floor: '같은 층 입주민만 볼 수 있는 소식이에요.',
+  not_on_floor: '이 빌딩 입주민만 볼 수 있는 소식이에요.',
   post_not_found: '숨겨졌거나 없는 소식이에요.',
   invalid_reaction: '없는 반응이에요.',
   crisis_detected: '이 글은 올리지 않았어요.',
@@ -63,12 +63,14 @@ export class ApiError extends Error {
   }
 }
 
-/** 층 소식 하나 */
+/** 빌딩 소식 하나 */
 export type NewsPost = {
   id: number
   body: string
   source_url: string | null
   created_at: string
+  /** 글쓴이가 글을 올린 층 */
+  floor?: number
   author: string
   author_id?: string
   mine: boolean
@@ -436,7 +438,7 @@ function localApi(): Api {
       if (!r) throw new ApiError('not_resident')
       const reactions = db.reactions ?? []
       return (db.posts ?? [])
-        .filter((p) => p.building === building && p.floor === r.floor && !p.hidden)
+        .filter((p) => p.building === building && !p.hidden)
         .filter((p) => !(db.blocks ?? []).some((b) => b.blocker === uid && b.blocked === p.author))
         .sort((a, b) => b.id - a.id)
         .slice(0, 50)
@@ -449,6 +451,7 @@ function localApi(): Api {
             body: p.body,
             source_url: p.source_url,
             created_at: p.created_at,
+            floor: p.floor,
             author: db.nicknames[p.author] ?? '이웃',
             author_id: p.author,
             mine: p.author === uid,
