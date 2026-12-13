@@ -31,6 +31,10 @@ export const cameraRig = {
   focusRequested: false,
   /** 캐릭터로 돌아가는 중 */
   focusing: false,
+  /** 지도 이동 버튼(상하좌우)으로 누르고 있는 화면 방향: x 오른쪽 +, y 위쪽 + (0 이면 멈춤) */
+  nudge: { x: 0, y: 0 },
+  /** 짧게 눌렀다 떼거나 키보드로 누르면 이 방향으로 until(performance.now)까지 조금 움직인다 */
+  tap: { x: 0, y: 0, until: 0 },
 }
 
 /** 마을에서 누른 대상 (빌딩 또는 주민) */
