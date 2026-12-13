@@ -1,5 +1,5 @@
 /**
- * 빌딩 10개 (0005 추가, 0007 층 단가·구분표) — 앱 설정(buildings.ts)과 DB 의 빌딩 목록·층 규칙이 같고,
+ * 빌딩 10개 (0005 추가, 0007 층 단가·구분표, 0008 반올림) — 앱 설정(buildings.ts)과 DB 의 빌딩 목록·층 규칙이 같고,
  * DB 의 층 계산(calc_floor·floor_buttons)이 앱(lib/floor.ts)과 같은 답을 내야 한다.
  */
 import { readFileSync } from 'node:fs'
@@ -39,8 +39,11 @@ beforeAll(async () => {
   await as(U, 'select public.enter_with_price($1, $2) as r', ['skhynix', 1_165_000]) // 옛 규칙: 116층
   await as(V, 'select public.enter_with_price($1, $2) as r', ['samsunglife', 120_000])
   await as(V, 'select public.post_news($1, $2, $3) as r', ['samsunglife', '삼성생명 소식', null])
+  await as(V, 'select public.enter_with_price($1, $2) as r', ['samsung', 175_900]) // 옛 규칙: 17층
   await db.exec(sql('0007_floor_table.sql'))
   await db.exec(sql('0007_floor_table.sql')) // 다시 실행해도 안전해야 한다
+  await db.exec(sql('0008_floor_round.sql'))
+  await db.exec(sql('0008_floor_round.sql'))
 })
 
 describe('빌딩 10개', () => {
@@ -59,7 +62,7 @@ describe('빌딩 10개', () => {
 
   it('DB 층 계산과 엘리베이터 버튼이 앱과 같다 (모든 빌딩, 여러 평단가)', async () => {
     for (const b of BUILDINGS) {
-      const prices = [1, 9_999, 10_000, b.mergedFloorMax * 10_000 + 9_999, (b.mergedFloorMax + 1) * 10_000, b.maxFloor * 10_000 + 9_999, (b.maxFloor + 1) * 10_000]
+      const prices = [1, 4_999, 5_000, 14_999, 15_000, 9_999, 10_000, b.mergedFloorMax * 10_000 + 4_999, b.mergedFloorMax * 10_000 + 5_000, b.maxFloor * 10_000 + 4_999, b.maxFloor * 10_000 + 5_000, b.mergedFloorMax * 10_000 + 9_999, (b.mergedFloorMax + 1) * 10_000, b.maxFloor * 10_000 + 9_999, (b.maxFloor + 1) * 10_000]
       for (let p = 10_000; p < (b.maxFloor + 3) * 10_000; p += 7_777) prices.push(p)
       for (const p of prices) {
         const dbFloor = (await db.query<any>('select public.calc_floor($1, $2, $3, $4, $5) as f', [p, b.floorUnit, b.mergedFloorMax, b.maxFloor, b.floorStep])).rows[0].f
@@ -80,6 +83,7 @@ describe('빌딩 10개', () => {
   it('기존 입주민 층을 새 규칙으로 다시 계산한다', async () => {
     const r = await as<any>(U, 'select public.my_residency($1) as r', ['skhynix'])
     expect(r).toMatchObject({ floor: 120, base_floor: 120 })
+    expect(await as<any>(V, 'select public.my_residency($1) as r', ['samsung'])).toMatchObject({ floor: 18, base_floor: 18 }) // 17.59 → 반올림 18
   })
 
   it('입주·엘리베이터가 블록 단위로 움직인다', async () => {
