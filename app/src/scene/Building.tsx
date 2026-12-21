@@ -186,7 +186,8 @@ export function Building({ b }: { b: BuildingConfig }) {
         <Html
           position={[b.position[0], roofY + LABEL_LIFT, b.position[1]]}
           center
-          zIndexRange={sel ? [6, 6] : [5, 0]}
+          // 이름표는 캐릭터 이름(0~4)보다 늘 위 (11~20, 고른 빌딩은 맨 위 21)
+          zIndexRange={sel ? [21, 21] : [20, 11]}
           style={{ pointerEvents: 'none' }}
         >
           <div className={`bldg-label ${sel ? 'sel' : ''}`}>
