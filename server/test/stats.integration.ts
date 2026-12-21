@@ -49,7 +49,7 @@ try {
   ok(JSON.stringify(s.lobbies) === JSON.stringify([{ building: 'samsung', count: 1 }]), `삼성전자 로비 1명 (${JSON.stringify(s.lobbies)})`)
   ok(s.lounges[0]?.building === 'samsung' && s.lounges[0]?.floor === 17 && s.lounges[0]?.count === 3, `가장 붐비는 라운지: 삼성전자 17층 3명 (${JSON.stringify(s.lounges)})`)
   ok(s.lounges[1]?.building === 'skhynix' && s.lounges[1]?.count === 1, 'SK하이닉스 120층 1명')
-  ok(!/닉|T1|L1|nickname|"id"/.test(JSON.stringify(s)), '별명·아이디는 나가지 않는다')
+  ok(!/닉|T1|L1|nickname|"id"/.test(JSON.stringify({ ...s, at: undefined })), '별명·아이디는 나가지 않는다') // at(시각)의 "T13:" 같은 글자는 빼고 본다
 
   await rooms[3].leave()
   await rooms[0].leave()

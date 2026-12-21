@@ -66,7 +66,7 @@ export function CountMeta({ id, c }: { id: BuildingId; c: BuildingCount | undefi
   return (
     <small className="count-meta">
       <span>{getBuilding(id).code}</span>
-      <span aria-label={label}>
+      <span aria-label={label} title={label}>
         {' · '}입주민 <b className="now">{n(online)}</b>
         {total != null && `/${n(total)}`}명
       </span>

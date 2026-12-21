@@ -111,6 +111,27 @@ function useBuildingNews(b: BuildingConfig, session: LoungeSession) {
   return { posts, error, refresh, unread, markSeen }
 }
 
+/** 이 층에 등록한 입주민 수 (현황판과 같은 숫자, 인원수만) */
+function useFloorResidents(b: BuildingConfig, floor: number) {
+  const [n, setN] = useState<number | null>(null)
+  useEffect(() => {
+    let alive = true
+    api
+      .lobbyBoard(b.id)
+      .then((r) => alive && setN(r.floors.find((f) => f.floor === floor)?.residents ?? null))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [b.id, floor])
+  return n
+}
+
+const agoText = (ms: number) => {
+  const m = Math.floor(ms / 60_000)
+  return m < 1 ? '방금' : `${m}분 전`
+}
+
 function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
   const session0 = useApp((s) => s.session)
   const nickname = useApp((s) => s.nickname) ?? ''
@@ -165,6 +186,17 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
   const [text, setText] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const [showLog, setShowLog] = useState(false)
+  const residents = useFloorResidents(b, floor)
+  const alone = session.peers.size === 0
+  const hasPast = session.log.some((l) => l.past)
+  // 들어오기 전 최근 대화가 있으면 대화 기록을 한 번 펼쳐 보여 준다
+  const pastShown = useRef(false)
+  useEffect(() => {
+    if (hasPast && !pastShown.current) {
+      pastShown.current = true
+      setShowLog(true)
+    }
+  }, [hasPast])
   const [emoteOpen, setEmoteOpen] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const news = useBuildingNews(b, session)
@@ -266,9 +298,12 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
 
       {showLog && session.log.length > 0 && (
         <ol className="chat-log" aria-label="최근 대화">
-          {session.log.filter((l) => !session.isBlocked(l.id)).slice(-8).map((l) => (
-            <li key={`${l.id}:${l.at}`} className={l.mine ? 'mine' : ''}>
+          {session.log.filter((l) => !session.isBlocked(l.id)).slice(-8).map((l, i, arr) => (
+            <li key={`${l.id}:${l.at}`} className={`${l.mine ? 'mine' : ''} ${l.past ? 'past' : ''}`}>
+              {l.past && i === 0 && <span className="log-sep">들어오기 전 30분 안의 대화</span>}
               <strong>{l.nickname}</strong> {l.text}
+              {l.past && <span className="log-ago"> · {agoText(performance.now() - l.at)}</span>}
+              {l.past && !arr[i + 1]?.past && arr[i + 1] && <span className="log-sep now">지금부터</span>}
             </li>
           ))}
         </ol>
@@ -297,7 +332,11 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
         )}
         <p className="room-pill">
           <button className="who" aria-expanded={peopleOpen} onClick={() => setPeopleOpen(true)}>
-            {session.peers.size ? `이웃 ${session.peers.size}명과 함께 있어요` : '지금 이 방에는 나만 있어요'}
+            {!alone
+              ? `이웃 ${session.peers.size}명과 함께 있어요`
+              : residents && residents > 1
+                ? `지금은 나뿐 · 이 층 입주민 ${residents}명`
+                : '지금 이 방에는 나만 있어요'}
           </button>
           <button onClick={walkToBoard}>
             빌딩 소식 보기{news.unread ? <span className="dot-count">{news.unread}</span> : null}
@@ -333,7 +372,9 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
             ref={input}
             aria-label="채팅"
             maxLength={CHAT_MAX}
-            placeholder={restricted ? '이용 제한 중이에요' : '같은 층 이웃에게 한마디 (Enter)'}
+            placeholder={
+              restricted ? '이용 제한 중이에요' : alone ? '남긴 말은 30분 동안 이 층에 남아요 (Enter)' : '같은 층 이웃에게 한마디 (Enter)'
+            }
             disabled={restricted}
             value={text}
             onChange={(e) => setText(e.target.value)}

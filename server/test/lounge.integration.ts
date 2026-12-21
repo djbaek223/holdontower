@@ -85,9 +85,18 @@ try {
   const emotes = b.seen.msgs.filter((m) => m.type === 'emote').map((m) => m.payload.e)
   ok(emotes.includes('👋') && !emotes.includes('<script>'), '이모트는 정해진 것만 전달')
 
+  // 나중에 들어온 사람은 최근 대화를 받는다 (서버 검사를 통과한 말만)
+  const late = await join('L')
+  await sleep(300)
+  const hist = late.seen.msgs.find((m) => m.type === 'history')?.payload?.lines?.map((l: any) => l.text) ?? []
+  ok(hist.includes('안녕하세요 17층!') && hist.includes('아 ** 물렸다'), `늦게 온 사람이 최근 대화를 받는다 (${hist.length}개)`)
+  ok(!hist.some((t: string) => t.includes('010') || t.includes('죽고')), '막힌 말은 최근 대화에도 없다')
+  late.room.leave()
+
   const other = await join('C', 30)
   await sleep(300)
   ok(other.room.roomId !== a.room.roomId && ![...other.seen.players.values()].some((p) => p.id === 'A'), '다른 층 사람은 다른 방, 서로 안 보인다')
+  ok(!other.seen.msgs.some((m) => m.type === 'history'), '다른 층의 최근 대화는 받지 않는다')
 
   // 30명이 차면 새 방
   const crowd: Awaited<ReturnType<typeof join>>[] = []

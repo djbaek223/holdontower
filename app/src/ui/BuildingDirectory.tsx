@@ -74,6 +74,9 @@ export function BuildingSections({ onGo, filter = true, autoFocus }: { onGo: (id
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름·코드·초성으로 찾기" aria-label="목록에서 빌딩 찾기" autoFocus={autoFocus} />
         </label>
       )}
+      <p className="count-legend">
+        입주민 <b className="now">3</b>/8명 = <b className="now">지금 접속</b> / 평단가 등록
+      </p>
       {found ? (
         <section>
           <h3>찾은 빌딩 {found.length}</h3>
