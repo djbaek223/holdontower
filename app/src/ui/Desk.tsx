@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import type { BuildingConfig } from '../config/buildings'
 import { api, type Residency } from '../lib/api'
 import { calcFloor, floorNumber, floorText, parsePrice } from '../lib/floor'
+import { mergedNote, priceVsQuote } from '../lib/priceContext'
+import { kstTime, QUOTE_DELAY_NOTE, useQuote, won } from '../lib/quote'
 
 type View = 'home' | 'price' | 'leave'
 
@@ -146,6 +148,11 @@ function PriceForm({
   const valid = price !== null && price > 0 && price <= 1e11
   const preview = valid ? floorNumber(calcFloor(price, b), b) : null
   useEffect(() => setInput(''), [resident?.baseFloor])
+  // 내 평단가가 어디쯤인지 감이 오도록 현재가를 함께 보여 준다
+  const { quote } = useQuote(b.ticker, 60_000)
+  const current = quote?.price ?? null
+  const currentFloor = current ? floorNumber(calcFloor(current, b), b) : null
+  const vs = valid && current ? priceVsQuote(price, current) : null
 
   return (
     <form
@@ -155,6 +162,14 @@ function PriceForm({
         if (valid && !busy) onSubmit(price)
       }}
     >
+      {current && currentFloor && (
+        <div className="quote-ref" aria-label="현재가">
+          <span className="qr-label">현재가</span>
+          <b>{won(current)}</b>
+          <span className="qr-floor">≈ {currentFloor > b.maxFloor ? '옥상' : `${currentFloor}층`}</span>
+          <span className="qr-time">{quote!.demo ? '예시 데이터 · 실제 시세 아님' : `${kstTime(quote!.time)} 기준 · ${QUOTE_DELAY_NOTE} · Yahoo Finance`}</span>
+        </div>
+      )}
       <label htmlFor="price">내 {b.name} 평단가 (원)</label>
       <input
         id="price"
@@ -176,6 +191,7 @@ function PriceForm({
             <path d="M5 9.2 7.8 12 13 6.6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           {price.toLocaleString('ko-KR')}원으로 인식했어요
+          {vs && <span className={`vs ${vs.level}`}> · {vs.text}</span>}
         </p>
       ) : (
         <p className="price-info">
@@ -197,6 +213,7 @@ function PriceForm({
           {resident && preview !== resident.floor ? `${floorText(preview, b)}으로 이동 예정` : `${floorText(preview, b)} 배정 예정`}
         </p>
       )}
+      {preview === 1 && b.mergedFloorMax > 1 && <p className="merged-note">{mergedNote(b.mergedFloorMax)}</p>}
       <p className="price-info">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.4" />

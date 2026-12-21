@@ -5,26 +5,21 @@ import { floorText } from '../lib/floor'
 import { EMOTES, LoungeSession } from '../lib/lounge'
 import { CHAT_MAX } from '../lib/moderation'
 import { entryStartedAt, useApp } from '../store'
-import { LoungeScene, spawnLounge, startLoungeBoarding, walkToBoard, walkToElevator, walkToTv, type LoungeNear } from '../scene/LoungeScene'
+import { cancelLoungeBoarding, LoungeScene, spawnLounge, startLoungeBoarding, walkToBoard, walkToElevator, walkToTv, type LoungeNear } from '../scene/LoungeScene'
 import { leaveBuilding } from './leave'
 import { NewsPanel } from './NewsPanel'
 import { PeoplePanel } from './PeoplePanel'
 import { HeadButton } from './HeadButton'
 import { StockPanel } from './StockPanel'
+import { useBoarding } from './boarding'
 import { useQuote } from '../lib/quote'
 
 /**
- * 처음 층에 도착하면 진입부터 걸린 시간을 한 번 기록한다 (게이트: 1분 이내).
+ * 처음 층에 도착하면 진입부터 걸린 시간을 한 번 지표로만 기록한다 (화면에는 보이지 않는다).
  * 사용자별로 한 번만 기록한다.
  */
 function useFirstArrivalMetric() {
   const userId = useApp((s) => s.session?.userId)
-  const [seconds, setSeconds] = useState<number | null>(null)
-  useEffect(() => {
-    if (seconds === null) return
-    const t = window.setTimeout(() => setSeconds(null), 6000) // 안내는 잠시 뒤 사라진다
-    return () => window.clearTimeout(t)
-  }, [seconds])
   useEffect(() => {
     if (!userId) return
     const key = `sbc.firstArrival.${userId}`
@@ -35,10 +30,34 @@ function useFirstArrivalMetric() {
       return
     }
     const s = Math.round((Date.now() - entryStartedAt()) / 100) / 10
-    setSeconds(s)
     api.recordMetric('first_arrival', s).catch(() => {})
   }, [userId])
-  return seconds
+}
+
+const LOUNGE_HINT_KEY = 'sbc.loungeHintSeen'
+/** 라운지에 처음 들어왔을 때 한 번만: 나가는 방법 안내 */
+function useLoungeHint() {
+  const [show, setShow] = useState(() => {
+    try {
+      return !localStorage.getItem(LOUNGE_HINT_KEY)
+    } catch {
+      return false
+    }
+  })
+  const dismiss = useCallback(() => {
+    setShow(false)
+    try {
+      localStorage.setItem(LOUNGE_HINT_KEY, '1')
+    } catch {
+      /* 저장이 막혀도 이번에는 닫는다 */
+    }
+  }, [])
+  useEffect(() => {
+    if (!show) return
+    const t = window.setTimeout(dismiss, 9000)
+    return () => window.clearTimeout(t)
+  }, [show, dismiss])
+  return [show, dismiss] as const
 }
 
 /**
@@ -58,14 +77,20 @@ function useBuildingNews(b: BuildingConfig, session: LoungeSession) {
   const [posts, setPosts] = useState<NewsPost[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [seen, setSeen] = useState(() => Number(localStorage.getItem(seenKey) ?? 0))
+  // 늦게 도착한 예전 응답이 새 목록을 덮지 않게 (글 올린 직후 "아직 소식이 없어요"가 남던 문제)
+  const seq = useRef(0)
   const refresh = useCallback(() => {
-    api
+    const n = ++seq.current
+    return api
       .listNews(b.id)
       .then((p) => {
+        if (n !== seq.current) return
         setPosts(p)
         setError(null)
       })
-      .catch((e) => setError((e as Error).message))
+      .catch((e) => {
+        if (n === seq.current) setError((e as Error).message)
+      })
   }, [b.id])
   useEffect(() => {
     refresh()
@@ -90,12 +115,9 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
   const session0 = useApp((s) => s.session)
   const nickname = useApp((s) => s.nickname) ?? ''
   const toLobby = useApp((s) => s.toLobby)
-  const [boarding, setBoarding] = useState(false)
+  const [boarding, board] = useBoarding(startLoungeBoarding, cancelLoungeBoarding)
   /** 엘리베이터 타기: 칸 안으로 걸어 들어가 문이 닫히면 1층 로비로 */
-  const backToElevator = useCallback(() => {
-    setBoarding(true)
-    startLoungeBoarding(toLobby)
-  }, [toLobby])
+  const backToElevator = useCallback(() => board(toLobby), [board, toLobby])
   const status = useApp((s) => s.status)
   const setCrisis = useApp((s) => s.setCrisis)
   const restricted = !!status.restricted_until
@@ -132,7 +154,8 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
     }
   }, [session, setCrisis])
 
-  const seconds = useFirstArrivalMetric()
+  useFirstArrivalMetric()
+  const [hint, closeHint] = useLoungeHint()
   const [peopleOpen, setPeopleOpen] = useState(false)
   const [near, setNear] = useState<LoungeNear>(null)
   const [boardOpen, setBoardOpen] = useState(false)
@@ -218,7 +241,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
           <HeadButton icon="lift" tone="lift" onClick={() => walkToElevator(backToElevator)} disabled={boarding}>
             엘리베이터
           </HeadButton>
-          <HeadButton icon="exit" tone="out" onClick={() => leaveBuilding(b)} disabled={boarding}>
+          <HeadButton icon="exit" tone="out" onClick={() => leaveBuilding(b)}>
             건물 나가기
           </HeadButton>
         </span>
@@ -230,7 +253,16 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
           신고 처리로 {new Date(status.restricted_until!).toLocaleString('ko-KR')}까지 라운지 대화와 글쓰기가 제한돼요.
         </p>
       )}
-      {seconds !== null && <p className="toast">입주 완료! 들어온 지 {seconds}초 만에 도착했어요.</p>}
+      {hint && (
+        <p className="toast lounge-tip" role="status">
+          <span>
+            나갈 때는 오른쪽 위 <b>엘리베이터</b>(1층 로비로) 또는 <b>건물 나가기</b>(마을로)를 누르세요.
+          </span>
+          <button type="button" className="tip-close" onClick={closeHint} aria-label="안내 닫기">
+            ✕
+          </button>
+        </p>
+      )}
 
       {showLog && session.log.length > 0 && (
         <ol className="chat-log" aria-label="최근 대화">
@@ -329,8 +361,10 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
           }}
           onPosted={() => {
             session.announceNews()
-            news.refresh()
+            return news.refresh()
           }}
+          onEdit={(id, body, url) => api.editMyPost(id, body, url)}
+          onDelete={(id) => api.deleteMyPost(id)}
           onClose={() => setBoardOpen(false)}
         />
       )}

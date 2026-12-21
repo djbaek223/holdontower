@@ -4,6 +4,7 @@ import { api, type LobbyBoard, type Residency } from '../lib/api'
 import { floorText } from '../lib/floor'
 import { useApp } from '../store'
 import {
+  cancelBoarding,
   LobbyScene,
   setLobbyLiftLocked,
   spawnLobby,
@@ -17,6 +18,7 @@ import { leaveBuilding } from './leave'
 import { HeadButton } from './HeadButton'
 import { DeskDialog } from './Desk'
 import { StatusSheet } from './StatusSheet'
+import { useBoarding } from './boarding'
 
 /**
  * 빌딩에 들어오면 1층 로비.
@@ -39,7 +41,7 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
   /** undefined = 확인 중, null = 입주 전 */
   const [res, setRes] = useState<Residency | null | undefined>(undefined)
   const [deskOpen, setDeskOpen] = useState(false)
-  const [boarding, setBoarding] = useState(false)
+  const [boarding, boardWith] = useBoarding(startBoarding, cancelBoarding)
   const [notice, setNotice] = useState<string | null>(null)
   const [board, setBoard] = useState<LobbyBoard | null>(null)
   const [boardError, setBoardError] = useState<string | null>(null)
@@ -88,9 +90,8 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
       return
     }
     setDeskOpen(false)
-    setBoarding(true)
-    startBoarding(() => rideTo(res.floor))
-  }, [boarding, res, rideTo])
+    boardWith(() => rideTo(res.floor))
+  }, [boarding, boardWith, res, rideTo])
 
   const act = (a: LobbyAction) => {
     if (a === 'board') boardLift()
@@ -144,7 +145,7 @@ function LobbyRoom({ b }: { b: BuildingConfig }) {
         <span className="chip">
           {b.name} · 1층 로비{res ? <span className="room">내 층 {floorText(res.floor, b)}</span> : null}
         </span>
-        <HeadButton icon="exit" tone="out" onClick={() => leaveBuilding(b)} disabled={boarding}>
+        <HeadButton icon="exit" tone="out" onClick={() => leaveBuilding(b)}>
           건물 나가기
         </HeadButton>
       </header>

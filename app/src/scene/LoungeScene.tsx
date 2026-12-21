@@ -69,6 +69,8 @@ export function spawnLounge() {
   me.target = null
   me.path = []
   me.face = null
+  me.then = null
+  queuedWalk = null
   loungeLift.force = 1
   me.script = {
     pts: [new Vector3(-13.4 + Math.random() * 0.8, 0, LIFT_Z - 0.9 + Math.random() * 1.8)],
@@ -80,8 +82,13 @@ export function spawnLounge() {
 }
 
 /** 엘리베이터에 타는 연출: 칸 안으로 걸어 들어가 돌아서고, 문이 닫히면 onDone */
-export function startLoungeBoarding(onDone: () => void) {
-  if (me.script) return
+/**
+ * 엘리베이터에 타는 연출을 시작한다. 이미 타는 중이면 false.
+ * 들어올 때 걸어 나오는 연출 중이어도 끊고 바로 탄다 (버튼이 먹통이 되지 않게).
+ */
+export function startLoungeBoarding(onDone: () => void): boolean {
+  if (me.script?.stay) return false
+  me.then = null
   me.target = null
   me.path = []
   loungeLift.force = 1
@@ -94,6 +101,13 @@ export function startLoungeBoarding(onDone: () => void) {
       window.setTimeout(onDone, 900)
     },
   }
+  return true
+}
+
+/** 타기 연출이 끝나지 않고 멈췄을 때 풀어 준다 (다시 움직이고 버튼을 누를 수 있게) */
+export function cancelLoungeBoarding() {
+  if (me.script?.stay) me.script = null
+  loungeLift.force = null
 }
 
 function loungeLiftWant() {
@@ -481,9 +495,22 @@ function nearOf(p: Vector3): LoungeNear {
 /** 목적지: 경유점이 남았으면 마지막 점, 아니면 지금 향하는 점 (같은 목적지에서는 같은 객체) */
 const loungeTarget = () => (me.path.length ? me.path[me.path.length - 1] : me.target)
 
-export function walkTo(x: number, z: number) {
-  if (me.script) return // 엘리베이터 연출 중에는 움직이지 않는다
-  me.then = null
+
+/** 걸어 나오는 연출 중에 누른 이동은 버리지 않고, 연출이 끝나면 이어서 한다 */
+let queuedWalk: (() => void) | null = null
+function runQueuedWalk() {
+  const q = queuedWalk
+  queuedWalk = null
+  if (q && !me.script) q()
+}
+
+export function walkTo(x: number, z: number, then: (() => void) | null = null) {
+  if (me.script) {
+    // 타는 중이면 무시, 내리며 걸어 나오는 중이면 끝난 뒤 이어서
+    if (!me.script.stay) queuedWalk = () => walkTo(x, z, then)
+    return
+  }
+  me.then = then
   const to = new Vector3(x, 0, z)
   nav.resolve(to)
   me.path = nav.findPath(me.pos, to)
@@ -493,10 +520,7 @@ export const walkToBoard = () => walkTo(-13.6, (BOARD.z0 + BOARD.z1) / 2)
 /** TV 앞까지 걸어간다. 도착하면 '주가 보기' 버튼이 나온다 */
 export const walkToTv = () => walkTo(TV.x, -9.4)
 /** 엘리베이터 앞까지 걸어간다. onArrive 가 있으면 도착하는 대로 실행 (타기) */
-export const walkToElevator = (onArrive?: () => void) => {
-  walkTo(-14.2, LIFT_Z)
-  me.then = onArrive ?? null
-}
+export const walkToElevator = (onArrive?: () => void) => walkTo(-14.2, LIFT_Z, onArrive ?? null)
 
 // ---------------------------------------------------------------- 주가 TV 화면
 
@@ -728,6 +752,7 @@ function Me({ nickname, myId, session, onNear }: { nickname: string; myId: strin
         if (!sc.pts.length) {
           if (!sc.stay) me.script = null
           sc.done?.()
+          runQueuedWalk()
         }
       } else {
         tmp.divideScalar(d)

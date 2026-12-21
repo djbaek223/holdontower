@@ -36,6 +36,9 @@ beforeAll(async () => {
   for (const f of ['0001_stage2_entry.sql', '0002_stage3_lounge.sql', '0003_stage4_safety.sql', '0004_lobby_board.sql', '0005_more_buildings.sql', '0006_building_news.sql'])
     await db.exec(read(f))
   await db.exec(read('0006_building_news.sql')) // 다시 실행해도 안전해야 한다
+  // 0007 ~ 0013 은 층 규칙·통계라 소식과 무관. 내 글 수정·삭제(0014)는 두 번 실행해도 안전해야 한다
+  await db.exec(read('0014_my_posts.sql'))
+  await db.exec(read('0014_my_posts.sql'))
   for (const [uid, nick, b, price] of [[A, '개미A', 'samsung', 170000], [C, '고래C', 'samsung', 300000], [H, '하닉H', 'skhynix', 200000]] as const) {
     await as(uid, 'select public.claim_nickname($1) as r', [nick])
     await as(uid, 'select public.enter_with_price($1, $2) as r', [b, price])
@@ -65,5 +68,31 @@ describe('빌딩 전체 소식', () => {
     expect((await list(A))[0]).toMatchObject({ reactions: { '🔥': 1 }, comments: 1 })
     await fails(H, 'select public.toggle_reaction($1, $2) as r', [p.id, '👍'], 'not_resident')
     await fails(H, 'select public.add_comment($1, $2) as r', [p.id, '안녕'], 'not_resident')
+  })
+})
+
+describe('내 소식 수정·삭제 (0014)', () => {
+  it('쓴 사람만 고칠 수 있고, 고친 글은 edited_at 이 남는다', async () => {
+    await as(C, 'select public.post_news($1, $2, $3) as r', ['samsung', '고칠 글', null])
+    const p = (await list(C)).find((x) => x.body === '고칠 글')
+    expect(p.edited_at).toBeNull()
+    await fails(A, 'select public.edit_my_post($1, $2, $3) as r', [p.id, '남의 글', null], 'not_author')
+    await as(C, 'select public.edit_my_post($1, $2, $3) as r', [p.id, '고친 글', 'https://example.com/a'])
+    const q = (await list(A)).find((x) => x.id === p.id)
+    expect(q).toMatchObject({ body: '고친 글', source_url: 'https://example.com/a' })
+    expect(q.edited_at).not.toBeNull()
+    await fails(C, 'select public.edit_my_post($1, $2, $3) as r', [p.id, '  ', null], 'empty_text')
+    await fails(C, 'select public.edit_my_post($1, $2, $3) as r', [p.id, '링크', 'ftp://x'], 'invalid_url')
+  })
+  it('쓴 사람만 지울 수 있고, 반응·댓글도 함께 지워진다', async () => {
+    const p = (await list(C)).find((x) => x.body === '고친 글')
+    await as(A, 'select public.toggle_reaction($1, $2) as r', [p.id, '👍'])
+    await as(A, 'select public.add_comment($1, $2) as r', [p.id, '좋아요'])
+    await fails(A, 'select public.delete_my_post($1) as r', [p.id], 'not_author')
+    await as(C, 'select public.delete_my_post($1) as r', [p.id])
+    expect((await list(A)).some((x) => x.id === p.id)).toBe(false)
+    const left = await db.query<{ n: number }>('select (select count(*) from reactions where post_id = $1) + (select count(*) from comments where post_id = $1) as n', [p.id])
+    expect(Number(left.rows[0].n)).toBe(0)
+    await fails(C, 'select public.delete_my_post($1) as r', [p.id], 'post_not_found')
   })
 })

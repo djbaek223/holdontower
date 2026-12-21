@@ -144,18 +144,113 @@ function Comments({ post, onChanged, notify }: { post: NewsPost; onChanged: () =
   )
 }
 
+/** 내 글 고치기·지우기 메뉴 (⋯) */
+function MyPostMenu({ onEdit, onDelete }: { onEdit?: () => void; onDelete?: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  if (!onEdit && !onDelete) return null
+  if (confirm)
+    return (
+      <span className="post-menu" role="group" aria-label="글 지우기 확인">
+        <span className="muted">지울까요? 반응·댓글도 함께 지워져요.</span>
+        <button className="chip-btn danger" onClick={() => (setConfirm(false), onDelete?.())}>
+          지우기
+        </button>
+        <button className="link tiny" onClick={() => setConfirm(false)}>
+          취소
+        </button>
+      </span>
+    )
+  return (
+    <span className="post-menu-wrap">
+      <button className="link tiny more" aria-label="내 글 메뉴" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        ⋯
+      </button>
+      {open && (
+        <span className="post-menu pop" role="menu">
+          {onEdit && (
+            <button role="menuitem" className="chip-btn" onClick={() => (setOpen(false), onEdit())}>
+              수정
+            </button>
+          )}
+          {onDelete && (
+            <button role="menuitem" className="chip-btn danger" onClick={() => (setOpen(false), setConfirm(true))}>
+              삭제
+            </button>
+          )}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** 내 글 고치기 폼 */
+function EditPost({
+  post,
+  onSave,
+  onCancel,
+  notify,
+}: {
+  post: NewsPost
+  onSave: (body: string, url: string) => Promise<void>
+  onCancel: () => void
+  notify: (m: string) => void
+}) {
+  const [body, setBody] = useState(post.body)
+  const [url, setUrl] = useState(post.source_url ?? '')
+  const [busy, setBusy] = useState(false)
+  return (
+    <form
+      className="news-form edit"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        const c = checkNews(body)
+        if (!c.ok && c.crisis) return crisisGuard()
+        if (!c.ok) return notify(c.reason)
+        const u = checkSourceUrl(url)
+        if (!u.ok) return notify(u.reason)
+        setBusy(true)
+        try {
+          await onSave(c.text, u.text)
+        } catch (err) {
+          if (isCrisisError(err)) crisisGuard()
+          else notify((err as Error).message)
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      <textarea aria-label="소식 고치기" rows={3} maxLength={NEWS_MAX} value={body} onChange={(e) => setBody(e.target.value)} autoFocus />
+      <div className="news-form-row">
+        <input aria-label="출처 링크 (선택)" placeholder="출처 링크 (선택)" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <button type="button" className="ghost small" onClick={onCancel} disabled={busy}>
+          취소
+        </button>
+        <button className="primary small" disabled={busy || !body.trim()}>
+          저장
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function PostCard({
   post,
   onChanged,
   notify,
   floorLabel,
+  onEdit,
+  onDelete,
 }: {
   post: NewsPost
   onChanged: () => void
-  notify: (m: string) => void
+  notify: (m: string, ok?: boolean) => void
   floorLabel?: (floor: number) => string
+  onEdit?: (postId: number, body: string, sourceUrl: string) => Promise<void>
+  onDelete?: (postId: number) => Promise<void>
 }) {
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
   const host = post.source_url ? (() => {
     try {
       return new URL(post.source_url).hostname
@@ -168,13 +263,45 @@ function PostCard({
       <div className="post-head">
         <strong>{post.author}</strong>
         <span className="muted">{ago(post.created_at)}</span>
+        {post.edited_at && <span className="muted">· 수정됨</span>}
         {post.mine && <span className="badge">내 글</span>}
+        {post.mine && !editing && (
+          <MyPostMenu
+            onEdit={onEdit && (() => setEditing(true))}
+            onDelete={
+              onDelete &&
+              (async () => {
+                try {
+                  await onDelete(post.id)
+                  notify('글을 지웠어요.', true)
+                  onChanged()
+                } catch (e) {
+                  notify((e as Error).message)
+                }
+              })
+            }
+          />
+        )}
       </div>
       {post.floor != null && (
         <p className="post-floor">{floorLabel ? floorLabel(post.floor) : `${post.floor}층`}에서 올린 글</p>
       )}
-      <p className="post-body">{post.body}</p>
-      {post.source_url && (
+      {editing && onEdit ? (
+        <EditPost
+          post={post}
+          notify={notify}
+          onCancel={() => setEditing(false)}
+          onSave={async (body, url) => {
+            await onEdit(post.id, body, url)
+            setEditing(false)
+            notify('글을 고쳤어요.', true)
+            onChanged()
+          }}
+        />
+      ) : (
+        <p className="post-body">{post.body}</p>
+      )}
+      {!editing && post.source_url && (
         <a className="source" href={post.source_url} target="_blank" rel="noopener noreferrer nofollow">
           출처 · {host}
         </a>
@@ -223,6 +350,8 @@ export function NewsPanel({
   onRefresh,
   onPost,
   onPosted,
+  onEdit,
+  onDelete,
   onClose,
 }: {
   title: string
@@ -232,13 +361,17 @@ export function NewsPanel({
   error: string | null
   onRefresh: () => void
   onPost: (body: string, sourceUrl: string) => Promise<void>
-  onPosted: () => void
+  onPosted: () => void | Promise<void>
+  onEdit?: (postId: number, body: string, sourceUrl: string) => Promise<void>
+  onDelete?: (postId: number) => Promise<void>
   onClose: () => void
 }) {
   const [body, setBody] = useState('')
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNoticeState] = useState<{ text: string; ok: boolean } | null>(null)
+  /** ok = 잘 됐다는 안내 (빨간 오류색이 아닌 초록으로) */
+  const setNotice = (text: string | null, ok = false) => setNoticeState(text ? { text, ok } : null)
 
   useEffect(() => {
     const t = window.setInterval(onRefresh, 20_000) // 열려 있는 동안 가끔 새로 불러온다
@@ -266,7 +399,8 @@ export function NewsPanel({
       await onPost(c.text, u.text)
       setBody('')
       setUrl('')
-      onPosted()
+      await onPosted()
+      setNotice('소식을 올렸어요.', true)
     } catch (err) {
       if (isCrisisError(err)) {
         setBody('')
@@ -307,10 +441,16 @@ export function NewsPanel({
           </button>
         </div>
       </form>
-      {(notice || error) && (
-        <p className="error" role="alert">
-          {notice ?? error}
+      {notice?.ok ? (
+        <p className="done" role="status">
+          {notice.text}
         </p>
+      ) : (
+        (notice || error) && (
+          <p className="error" role="alert">
+            {notice?.text ?? error}
+          </p>
+        )
       )}
       {posts === null ? (
         <p className="sub center">불러오는 중…</p>
@@ -319,7 +459,7 @@ export function NewsPanel({
       ) : (
         <ul className="posts">
           {posts.map((p) => (
-            <PostCard key={p.id} post={p} onChanged={onRefresh} notify={setNotice} floorLabel={floorLabel} />
+            <PostCard key={p.id} post={p} onChanged={onRefresh} notify={setNotice} floorLabel={floorLabel} onEdit={onEdit} onDelete={onDelete} />
           ))}
         </ul>
       )}
