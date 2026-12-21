@@ -22,7 +22,7 @@ export function LoginScreen() {
     <div className="overlay intro">
       <IntroHighlight />
       <div className="card">
-        <h1>존버 타운</h1>
+        <h1>존버시티</h1>
         <p className="sub">종목은 빌딩, 내 평단가는 층수. 같은 층 이웃과 소식을 나눠요.</p>
         <button className="google" onClick={start} disabled={busy}>
           <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">

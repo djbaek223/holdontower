@@ -147,7 +147,7 @@ export function Hud({ nickname }: { nickname: string }) {
     <>
       <header className="topbar">
         <strong>
-          존버 타운<span className="place"> · 분수 광장</span>
+          존버시티<span className="place"> · 코리아타운</span>
         </strong>
         <button className="who" onClick={() => setInfo(true)} aria-label={`내 정보: ${nickname}`}>
           {nickname}
