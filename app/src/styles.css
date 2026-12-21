@@ -1827,3 +1827,81 @@ button.small {
   margin: 0;
   line-height: 1.5;
 }
+
+/* 첫 화면(로그인·별명): 흐릿한 마을 배경 + 카드 위 현황 한 줄 */
+.intro-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--bg);
+}
+.intro-backdrop canvas {
+  /* 가장자리가 흐려져 비지 않도록 살짝 키운다 */
+  filter: blur(3px) saturate(1.05);
+  transform: scale(1.04);
+}
+.intro-backdrop .bldg-tag {
+  display: none;
+}
+.overlay.intro {
+  background: linear-gradient(180deg, #0b1e3a14, #0b1e3a33);
+  grid-template-columns: minmax(0, 400px);
+  justify-content: center;
+  align-content: center;
+  gap: 12px;
+}
+.overlay.intro > .card {
+  width: 100%;
+}
+.intro-highlight {
+  margin: 0;
+  justify-self: center;
+  max-width: 100%;
+  text-align: center;
+  line-height: 1.35;
+  word-break: keep-all;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #ffffffe0;
+  color: #1f3a78;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px #0b1e3a26;
+  animation: intro-pop 0.4s ease-out;
+}
+.intro-highlight .live-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 0 #22c55e80;
+  animation: live-pulse 1.8s infinite;
+}
+@media (max-width: 420px) {
+  .intro-highlight {
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+}
+@keyframes intro-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes live-pulse {
+  70% {
+    box-shadow: 0 0 0 8px #22c55e00;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-highlight,
+  .intro-highlight .live-dot {
+    animation: none;
+  }
+}

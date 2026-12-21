@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { getBuilding, type BuildingConfig } from '../config/buildings'
+import { BUILDINGS, getBuilding, type BuildingConfig } from '../config/buildings'
 import { calcFloor, floorButtons, floorNumber, movesLeft, reachableFloors } from './floor'
 
 /**
@@ -32,6 +32,13 @@ export type MyPrice = {
   floor: number
   baseFloor: number
   updatedAt?: string
+}
+
+/** 첫 화면에 띄우는 마을 현황 (숫자만, 로그인 없이 읽는다) */
+export type TownHighlights = {
+  total: number
+  topFloor: { buildingId: BuildingId; floor: number; residents: number } | null
+  topBuilding: { buildingId: BuildingId; residents: number } | null
 }
 
 export type Session = { userId: string; email: string | null }
@@ -157,6 +164,8 @@ export interface Api {
   block(userId: string): Promise<void>
   unblock(userId: string): Promise<void>
   myBlocks(): Promise<{ id: string; nickname: string }[]>
+  /** 첫 화면 마을 현황: 전체 입주민 수, 가장 붐비는 층·빌딩 (로그인 전에도 읽는다) */
+  townHighlights(): Promise<TownHighlights>
   /** 내가 입력한 평단가 목록 (본인 것만) */
   myPrices(): Promise<MyPrice[]>
   adminReports(): Promise<AdminReport[]>
@@ -291,6 +300,9 @@ function supabaseApi(client: SupabaseClient): Api {
     },
     async myPrices() {
       return rpc<MyPrice[]>('my_residencies', {})
+    },
+    async townHighlights() {
+      return rpc<TownHighlights>('town_highlights', {})
     },
     async adminReports() {
       return rpc<AdminReport[]>('admin_reports', {})
@@ -575,6 +587,27 @@ function localApi(): Api {
     async myBlocks() {
       const { db, uid } = me()
       return (db.blocks ?? []).filter((b) => b.blocker === uid).map((b) => ({ id: b.blocked, nickname: db.nicknames[b.blocked] ?? '(탈퇴한 이웃)' }))
+    },
+    async townHighlights() {
+      const db = load()
+      const floors = new Map<string, number>()
+      const buildings = new Map<string, number>()
+      let total = 0
+      for (const [k, r] of Object.entries(db.residencies)) {
+        const building = k.slice(k.lastIndexOf(':') + 1)
+        if (!BUILDINGS.some((b) => b.id === building)) continue
+        total++
+        floors.set(`${building}:${r.floor}`, (floors.get(`${building}:${r.floor}`) ?? 0) + 1)
+        buildings.set(building, (buildings.get(building) ?? 0) + 1)
+      }
+      const top = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0] as [string, number] | undefined
+      const f = top(floors)
+      const b = top(buildings)
+      return {
+        total,
+        topFloor: f ? { buildingId: f[0].split(':')[0] as BuildingId, floor: Number(f[0].split(':')[1]), residents: f[1] } : null,
+        topBuilding: b ? { buildingId: b[0] as BuildingId, residents: b[1] } : null,
+      }
     },
     async myPrices() {
       const { db, uid } = me()

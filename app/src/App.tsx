@@ -9,6 +9,7 @@ import { GuestEntry } from './ui/GuestEntry'
 import { Lobby } from './ui/Lobby'
 import { FloorScreen } from './ui/FloorScreen'
 import { ModelViewer } from './scene/ModelViewer'
+import { IntroBackdrop } from './scene/IntroBackdrop'
 import { CrisisCard } from './ui/CrisisCard'
 import { AdminPage } from './ui/AdminPage'
 
@@ -46,10 +47,18 @@ function Main() {
   }, [userId, nickname, setStatus])
 
   if (!authReady) return <div className="overlay" aria-busy="true" />
+  // 첫 화면(로그인·별명): 흐릿한 마을이 천천히 도는 배경 위에 카드. 배경은 화면이 바뀌어도 이어진다
   // 로그인을 끈 동안은 별명만 넣고 들어온다 (다시 켜려면 VITE_LOGIN=google)
-  if (!LOGIN_ENABLED && (!session || !nickname)) return <GuestEntry />
-  if (!session) return <LoginScreen />
-  if (!nickname) return <NicknameGate />
+  const gate =
+    !LOGIN_ENABLED && (!session || !nickname) ? <GuestEntry /> : !session ? <LoginScreen /> : !nickname ? <NicknameGate /> : null
+  if (gate)
+    return (
+      <>
+        <IntroBackdrop />
+        {gate}
+      </>
+    )
+  if (!nickname) return null // 위에서 걸러져 오지 않는다 (타입 좁히기)
   if (ADMIN) return <AdminPage />
   return (
     <>

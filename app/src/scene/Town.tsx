@@ -84,7 +84,8 @@ function Windmill() {
 
 const TREE_KINDS: TreeKind[] = ['round', 'tall', 'pine']
 
-export function Town() {
+/** npcs: 걸어 다니는 주민 수 (첫 화면 배경은 더 많이) */
+export function Town({ npcs }: { npcs?: number } = {}) {
   const geos = useMemo(
     () => ({
       trees: Object.fromEntries(TREE_KINDS.map((k) => [k, partsGeometry(`tree-${k}`, treeParts(k))])) as Record<TreeKind, ReturnType<typeof partsGeometry>>,
@@ -150,7 +151,7 @@ export function Town() {
         <Building key={b.id} b={b} />
       ))}
 
-      <Npcs />
+      <Npcs count={npcs} />
     </group>
   )
 }

@@ -125,11 +125,13 @@ function SelectionRing() {
   )
 }
 
-export function Npcs() {
+/** count 를 주면 그만큼 걷게 한다 (첫 화면 배경은 더 붐비게) */
+export function Npcs({ count = NPC_SEEDS.length }: { count?: number }) {
+  const names = Array.from({ length: count }, (_, i) => NPC_SEEDS[i] ?? `지나가는 이웃 ${i + 1}`)
   return (
     <>
       <SelectionRing />
-      {NPC_SEEDS.map((name, i) => (
+      {names.map((name, i) => (
         <Npc key={name} name={name} index={i} />
       ))}
     </>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { IntroHighlight } from './IntroHighlight'
 import { api, ApiError, fallBackToLocal } from '../lib/api'
 import { useApp } from '../store'
 import { NICK_RE, suggestNickname } from '../lib/nickname'
@@ -36,7 +37,8 @@ export function GuestEntry() {
   }
 
   return (
-    <div className="overlay">
+    <div className="overlay intro">
+      <IntroHighlight />
       <form
         className="card"
         onSubmit={(e) => {

@@ -86,6 +86,7 @@ npm run build
 - 층 단가·구분표 (0007, 0008): 모든 종목 1층 = 1만 원, 평단가 ÷ 1만 원을 반올림한 층 (175,900원 → 18층, 0008). 하단 통합(~mergedFloorMax) 위로는 상단 단위(floorStep) 층씩 한 블록으로 묶고 블록 맨 위 층으로 표시한다 (예: 셀트리온 ~10F, 12F … 34F, 평단 21층 → 22F). 최상위층은 현재 주가 +50%. 삼성생명 빌딩은 삼성물산으로 바꿨다. `supabase/migrations/0007_floor_table.sql`, `0008_floor_round.sql` 을 0006 다음에 차례로 SQL Editor 에서 실행하면 기존 입주민 층도 새 규칙으로 다시 계산된다 (삼성생명 입주·소식은 삭제). 값은 `src/config/buildings.ts` 와 같아야 하고 `supabase/tests/buildings.test.ts` 가 DB·앱 층 계산이 같은지 검사한다
 - 내 평단가 목록 (0009): 상단 별명 버튼(내 정보)을 누르면 내가 입력한 빌딩별 평단가·지금 층이 나온다. `my_residencies()` 는 로그인한 본인 기록만 돌려주므로 다른 사람의 평단가는 여전히 밖으로 나가지 않는다. `supabase/migrations/0009_my_prices.sql` 을 0008 다음에 SQL Editor 에서 실행한다
 - 평단가 삭제 (0010): 로비 안내원에게 말을 걸면 '평단가 삭제'로 그 빌딩에서 퇴거할 수 있다 (`leave_building`). 올린 소식은 남는다. 지운 뒤 다시 입주할 때 퇴거 전 층과 다르면 평단가 변경처럼 하루 1번으로 친다 (`residency_exits` 기록, 다시 입주하면 지워진다). `supabase/migrations/0010_leave_building.sql` 을 0009 다음에 SQL Editor 에서 실행한다
+- 첫 화면 마을 현황 (0011): 로그인·별명 화면 뒤에 흐릿한 마을이 광장 위에서 천천히 돌고(주민 NPC 가 걸어 다님), 카드 위에 "지금 삼성전자 17층에 8명 상주중 · 전체 입주민 N명" 한 줄을 띄운다. `town_highlights()` 는 로그인 전에도 읽도록 anon 에 열려 있지만 인원 숫자만 돌려준다. `supabase/migrations/0011_town_highlights.sql` 을 0010 다음에 SQL Editor 에서 실행한다 (실행 전에는 한 줄만 보이지 않는다)
 - 4단계에서 더한 것: 차단(F8), 위기 표현 감지와 안내(F9), 운영자 검토 화면(`?admin`), 이용 제한, 탈퇴 — `supabase/migrations/0003_stage4_safety.sql`
 
 ## 구조
