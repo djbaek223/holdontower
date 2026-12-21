@@ -620,7 +620,7 @@ function useTvTexture(title: string, quote: Quote | null) {
     ctx.fillText(open ? 'LIVE' : '장 마감', open ? 36 : 26, 271)
     ctx.fillStyle = '#26282d'
     ctx.font = 'bold 19px sans-serif'
-    ctx.fillText(quote ? (quote.demo ? '예시 데이터 · 실제 시세 아님' : `${kstTime(quote.time)} 기준 · ${QUOTE_DELAY_NOTE}`) : '오늘의 주가', 144, 270)
+    ctx.fillText(quote ? (quote.demo ? '예시 데이터 · 실제 시세 아님' : `${kstTime(quote.time)} · ${QUOTE_DELAY_NOTE} · Yahoo`) : '오늘의 주가', 144, 270)
     tex.needsUpdate = true
   }, [tex, title, quote])
   return tex

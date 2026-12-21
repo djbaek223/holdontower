@@ -191,7 +191,7 @@ function PriceForm({
             <path d="M5 9.2 7.8 12 13 6.6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           {price.toLocaleString('ko-KR')}원으로 인식했어요
-          {vs && <span className={`vs ${vs.level}`}> · {vs.text}</span>}
+          {vs && <span className={`vs ${vs.level}`}>{vs.text}</span>}
         </p>
       ) : (
         <p className="price-info">
