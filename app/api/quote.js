@@ -1,5 +1,7 @@
 /**
- * 라운지 TV 주가 그래프용 시세 프록시 (Vercel 서버리스 함수: GET /api/quote?symbol=005930.KS).
+ * 시세 프록시 (Vercel 서버리스 함수).
+ *  - GET /api/quote?symbol=005930.KS : 라운지 TV 주가 그래프 (1분 간격 하루치)
+ *  - GET /api/quote?all=1            : 마을 빌딩 이름표의 등락률 (모든 종목 현재가·전일 종가만, 1분 캐시)
  *
  * 브라우저는 CORS 때문에 Yahoo 를 직접 부를 수 없어서 여기서 대신 받아 필요한 것만 추려 준다.
  * - 정해 둔 종목만 받는다 (아무 주소나 대신 불러 주는 열린 프록시가 되지 않게).
@@ -65,16 +67,47 @@ function send(res, status, body, cache) {
   res.end(JSON.stringify(body))
 }
 
+const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; stock-building-city/1.0)', Accept: 'application/json' }
+
+/** @param {string} symbol @param {string} query */
+async function chart(symbol, query) {
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${query}`, { headers: UA })
+  if (!r.ok) throw new Error(`upstream_${r.status}`)
+  return parseChart(await r.json())
+}
+
+/**
+ * 모든 종목의 현재가·전일 종가 (마을 이름표 등락률). 한 종목이 실패해도 나머지는 준다.
+ * @returns {Promise<{ symbol: string, price: number, prevClose: number, time: number }[]>}
+ */
+export async function allQuotes(get = chart) {
+  const rows = await Promise.all(
+    SYMBOLS.map((s) =>
+      get(s, 'interval=1d&range=1d')
+        .then((q) => ({ symbol: s, price: q.price, prevClose: q.prevClose, time: q.time }))
+        .catch(() => null),
+    ),
+  )
+  return rows.filter((r) => r !== null)
+}
+
 /** @param {any} req @param {any} res */
 export default async function handler(req, res) {
-  const symbol = new URL(req.url ?? '/', 'http://x').searchParams.get('symbol') ?? ''
+  const params = new URL(req.url ?? '/', 'http://x').searchParams
+  if (params.get('all') === '1') {
+    try {
+      const rows = await allQuotes()
+      if (!rows.length) return send(res, 502, { error: 'upstream_error' }, 'no-store')
+      // CDN 1분 캐시: 이용자가 많아도 Yahoo 호출은 1분에 종목당 한 번 정도
+      return send(res, 200, rows, 'public, s-maxage=60, stale-while-revalidate=120')
+    } catch (e) {
+      return send(res, 502, { error: e instanceof Error ? e.message : 'upstream_error' }, 'no-store')
+    }
+  }
+  const symbol = params.get('symbol') ?? ''
   if (!SYMBOLS.includes(symbol)) return send(res, 400, { error: 'unknown_symbol' }, 'no-store')
   try {
-    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1m&range=1d`, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; stock-building-city/1.0)', Accept: 'application/json' },
-    })
-    if (!r.ok) return send(res, 502, { error: `upstream_${r.status}` }, 'no-store')
-    send(res, 200, parseChart(await r.json()), 'public, s-maxage=30, stale-while-revalidate=60')
+    send(res, 200, await chart(symbol, 'interval=1m&range=1d'), 'public, s-maxage=30, stale-while-revalidate=60')
   } catch (e) {
     send(res, 502, { error: e instanceof Error ? e.message : 'upstream_error' }, 'no-store')
   }

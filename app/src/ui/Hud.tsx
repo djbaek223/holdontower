@@ -5,6 +5,7 @@ import { api, LOGIN_ENABLED } from '../lib/api'
 import { MyInfo } from './MyInfo'
 import { onInteraction, type Interaction } from '../scene/touchGesture'
 import { useTownStatsPolling } from '../lib/townStats'
+import { useTownQuotesPolling } from '../lib/townQuotes'
 import { TownSearch } from './TownSearch'
 import { BuildingPanel, FavoritesBar, MobileSheet, useSeedFavorites } from './BuildingDirectory'
 import { MiniMap } from './MiniMap'
@@ -278,9 +279,10 @@ const PAD = [
   { key: 'down', x: 0, y: -1, label: '아래쪽 보기', d: 'M12 18 6 10h12z' },
 ] as const
 
-/** 마을 현황 읽기(접속·입주민)와 처음 내 빌딩 채우기: 마을에 있는 동안만 */
+/** 마을 현황 읽기(접속·입주민·빌딩 등락)와 처음 내 빌딩 채우기: 마을에 있는 동안만 */
 function TownStats() {
   useTownStatsPolling()
+  useTownQuotesPolling()
   useSeedFavorites()
   return null
 }
