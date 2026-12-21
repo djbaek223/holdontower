@@ -4,7 +4,7 @@ import { searchBuildings } from '../lib/buildingSearch'
 import { popularBuildings, useTownStats } from '../lib/townStats'
 import { quickMove } from '../scene/quickMove'
 import { useApp } from '../store'
-import { BrandBadge, OnlineChip, SearchIcon, StarIcon, CloseIcon, CountMeta } from './townUi'
+import { BrandBadge, SearchIcon, StarIcon, CloseIcon, CountMeta } from './townUi'
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -133,7 +133,6 @@ export function TownSearch({ showShortcut }: { showShortcut: boolean }) {
                     <strong>{b.name}</strong>
                     <CountMeta id={it.id} c={counts[it.id]} />
                   </span>
-                  <OnlineChip n={counts[it.id]?.online} />
                   <button
                     type="button"
                     className={`star-btn ${fav ? 'on' : ''}`}

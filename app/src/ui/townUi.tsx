@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { getBuilding, type BuildingConfig, type BuildingId } from '../config/buildings'
-import { floorText } from '../lib/floor'
 import type { BuildingCount } from '../lib/townStats'
 
 /** 모바일 배치 (화면 폭 760px 이하): 위 검색 전체 폭, 아래 슬라이드 패널 */
@@ -53,37 +52,25 @@ export function BrandBadge({ b, size = 40 }: { b: BuildingConfig; size?: number 
   )
 }
 
-/** 검색 결과·목록의 설명: "005930 · 입주민 8명 · 17층". 폭이 모자라면 항목 단위로 줄을 바꾼다 (중간에서 잘리지 않게) */
+/**
+ * 검색 결과·목록의 설명: "005930 · 입주민 3/8명"
+ *  - 앞 숫자(초록): 지금 이 빌딩(로비 + 층 라운지)에 접속해 있는 인원 (실시간 서버)
+ *  - 뒤 숫자: 이 빌딩에 등록된 입주민 수 (입주 기록). 아직 못 읽었으면 앞 숫자만
+ * 폭이 모자라면 '·' 단위로 줄을 바꾼다 (중간에서 잘리지 않게)
+ */
 export function CountMeta({ id, c }: { id: BuildingId; c: BuildingCount | undefined }) {
-  const parts = countMetaParts(id, c)
+  const online = c?.online ?? 0
+  const total = c?.residents
+  const n = (x: number) => x.toLocaleString('ko-KR')
+  const label = total != null ? `지금 ${n(online)}명 접속, 등록 입주민 ${n(total)}명` : `지금 ${n(online)}명 접속`
   return (
     <small className="count-meta">
-      {parts.map((p, i) => (
-        <span key={i}>
-          {i > 0 && ' · '}
-          {p}
-        </span>
-      ))}
+      <span>{getBuilding(id).code}</span>
+      <span aria-label={label}>
+        {' · '}입주민 <b className="now">{n(online)}</b>
+        {total != null && `/${n(total)}`}명
+      </span>
     </small>
-  )
-}
-
-export function countMetaParts(id: BuildingId, c: BuildingCount | undefined) {
-  const b = getBuilding(id)
-  const parts = [b.code]
-  if (c?.residents != null) parts.push(`입주민 ${c.residents.toLocaleString('ko-KR')}명`)
-  if (c?.topFloor != null && c.residents) parts.push(floorText(c.topFloor, b).replace(/ \(.*\)$/, ''))
-  return parts
-}
-
-/** 지금 접속 인원 표시 (0명이면 없음) */
-export function OnlineChip({ n }: { n: number | undefined }) {
-  if (!n) return null
-  return (
-    <span className="online-chip" aria-label={`지금 ${n}명 접속`}>
-      <i />
-      {n}명
-    </span>
   )
 }
 

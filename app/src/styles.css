@@ -2161,26 +2161,6 @@ button.small {
   user-select: none;
 }
 
-/* 지금 접속 인원 */
-.online-chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: #ecfdf5;
-  color: #047857;
-  font-size: 12px;
-  font-weight: 700;
-}
-.online-chip i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 0 3px #10b98133;
-}
 
 /* 별(내 빌딩) */
 .star-btn {
@@ -2955,4 +2935,9 @@ button.small {
 }
 .dir-order .icon-btn::after {
   inset: -4px -2px;
+}
+/* 입주민 지금/등록: 지금 접속 인원은 초록 */
+.count-meta .now {
+  color: #059669;
+  font-weight: 700;
 }

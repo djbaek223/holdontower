@@ -13,7 +13,6 @@ import {
   ChevronRight,
   CloseIcon,
   ListIcon,
-  OnlineChip,
   PlusIcon,
   SearchIcon,
   StarIcon,
@@ -37,7 +36,6 @@ function Row({ id, rank, reorder, onGo }: { id: BuildingId; rank?: number; reord
           <strong>{b.name}</strong>
           <CountMeta id={id} c={counts[id]} />
         </span>
-        <OnlineChip n={counts[id]?.online} />
       </button>
       {reorder && (
         <span className="dir-order">
