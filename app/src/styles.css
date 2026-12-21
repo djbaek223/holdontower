@@ -3183,3 +3183,861 @@ button.small {
   padding-left: 24px;
   font-size: 0.92em;
 }
+
+/* ================= 프로필 대시보드 (내 정보) ================= */
+.pf-backdrop {
+  --pf-bg: #fcf8ef;
+  --pf-ink: #0f172a;
+  --pf-sub: #64748b;
+  --pf-line: #ece4d3;
+  --pf-purple: #6366f1;
+  --pf-violet: #8b5cf6;
+  --pf-soft: #eef0ff;
+  --pf-up: #ef4444;
+  --pf-down: #2563eb;
+  --pf-flat: #94a3b8;
+}
+.pf-card {
+  width: min(580px, calc(100vw - 32px));
+  max-height: 90vh;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--pf-bg);
+  color: var(--pf-ink);
+  border-radius: 24px;
+  box-shadow: 0 24px 60px #0f172a40;
+  overflow: hidden;
+}
+.pf-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 22px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pf-card h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--pf-ink);
+}
+.pf-card .error {
+  margin: 0;
+}
+.pf-card .done {
+  margin: 0;
+  color: #1f7a45;
+  font-weight: 600;
+  font-size: 13px;
+}
+.pf-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--pf-sub);
+  line-height: 1.5;
+}
+.pf-empty {
+  margin: 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--pf-line);
+  font-size: 14px;
+  color: var(--pf-sub);
+  line-height: 1.5;
+}
+
+/* 머리 */
+.pf-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.pf-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.pf-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #e0e7ff, #ede9fe);
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.pf-edit {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #d8dce6;
+  background: #fff;
+  color: var(--pf-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 활동 요약 */
+.pf-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--pf-soft);
+  border-radius: 16px;
+  padding: 12px 6px;
+}
+.pf-stats > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--pf-purple);
+  padding: 2px 4px;
+}
+.pf-stats > div + div {
+  border-left: 1px solid #d6dafb;
+}
+.pf-stats span {
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.3;
+}
+.pf-stats b {
+  font-size: 19px;
+  color: var(--pf-ink);
+}
+
+/* 오늘 변경 횟수 */
+.pf-moves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #ede9fe, #e0e7ff);
+  word-break: keep-all;
+  color: var(--pf-purple);
+  font-weight: 700;
+  font-size: 14px;
+}
+.pf-moves span {
+  flex: 1;
+  color: #312e81;
+}
+.pf-moves.none {
+  background: #f1f5f9;
+  color: var(--pf-flat);
+}
+.pf-moves.none span {
+  color: #475569;
+}
+.pf-info {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  color: #64748b;
+  font: italic 700 13px/1 Georgia, serif;
+  cursor: pointer;
+  flex: none;
+  padding: 0;
+  min-height: 0;
+}
+.pf-tip {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #475569;
+  line-height: 1.5;
+}
+
+/* 내 평단가 */
+.pf-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.pf-more {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--pf-purple);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 36px;
+}
+.pf-prices ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  border: 1px solid var(--pf-line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.pf-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.pf-row + .pf-row {
+  border-top: 1px solid #f1ece0;
+}
+.pf-name,
+.pf-val {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pf-name b {
+  font-size: 15.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pf-name small,
+.pf-val small {
+  font-size: 12.5px;
+  color: var(--pf-sub);
+}
+.pf-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pf-val b {
+  font-size: 15.5px;
+}
+.pf-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 72px;
+  justify-content: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pf-rate i {
+  font-style: normal;
+  font-size: 10px;
+}
+.pf-rate.up {
+  color: var(--pf-up);
+  background: #fef2f2;
+}
+.pf-rate.down {
+  color: var(--pf-down);
+  background: #eff6ff;
+}
+.pf-rate.flat {
+  color: var(--pf-flat);
+  background: #f1f5f9;
+}
+.pf-rate.none {
+  min-width: 0;
+  padding: 0;
+}
+.pf-go {
+  min-width: 64px;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 2px solid var(--pf-purple);
+  background: #fff;
+  color: var(--pf-purple);
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pf-go:hover {
+  background: var(--pf-purple);
+  color: #fff;
+}
+.pf-note {
+  margin: 6px 4px 0;
+  font-size: 11.5px;
+  color: var(--pf-flat);
+}
+
+/* 메뉴 */
+.pf-menu {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--pf-line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.pf-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--pf-ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  font: inherit;
+}
+.pf-scroll > * {
+  flex-shrink: 0;
+}
+.pf-menu-row + .pf-menu-row {
+  border-top: 1px solid #f1ece0;
+}
+.pf-menu-row:hover {
+  background: #faf7ff;
+}
+.pf-menu-row > svg:last-child {
+  color: #94a3b8;
+}
+.pf-menu-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #475569;
+}
+.pf-menu-row:first-child .pf-menu-icon {
+  color: var(--pf-purple);
+}
+.pf-menu-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pf-menu-text b {
+  font-size: 15px;
+}
+.pf-menu-text small {
+  font-size: 12.5px;
+  color: var(--pf-sub);
+}
+
+/* 아래 고정: 닫기 | 계정 탈퇴 (회색 글씨 링크) */
+.pf-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--pf-line);
+  background: var(--pf-bg);
+}
+.pf-close {
+  min-width: 88px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--pf-ink);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pf-sep {
+  width: 1px;
+  height: 16px;
+  background: #cbd5e1;
+}
+.pf-leave-link {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: #94a3b8;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pf-leave-link:hover {
+  color: #64748b;
+}
+
+/* 하위 화면 머리 */
+.pf-subhead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 12px 10px;
+  border-bottom: 1px solid var(--pf-line);
+}
+.pf-subhead h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.pf-back,
+.pf-x {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: #334155;
+  cursor: pointer;
+}
+.pf-back svg {
+  transform: rotate(180deg);
+}
+.pf-back:hover,
+.pf-x:hover {
+  background: #0f172a0d;
+}
+
+/* 내가 쓴 소식 */
+.pf-posts {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pf-posts ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pf-post-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pf-post-group small {
+  color: var(--pf-sub);
+  font-weight: 500;
+}
+.pf-post {
+  background: #fff;
+  border: 1px solid var(--pf-line);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+.pf-post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--pf-sub);
+}
+.pf-hidden {
+  color: #b42318;
+  font-weight: 700;
+}
+.pf-post-body {
+  margin: 6px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pf-post-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--pf-sub);
+}
+
+/* 설정 */
+.pf-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.pf-settings section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pf-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid var(--pf-line);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.pf-switch > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.pf-switch small {
+  font-size: 12.5px;
+  color: var(--pf-sub);
+}
+.pf-switch input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--pf-purple);
+}
+.pf-favs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  border: 1px solid var(--pf-line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.pf-favs li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 12px;
+}
+.pf-favs li + li {
+  border-top: 1px solid #f1ece0;
+}
+.pf-favs .pf-fav-name {
+  flex: 1;
+  font-weight: 600;
+}
+.pf-star {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.pf-star.on {
+  color: #f59e0b;
+}
+
+/* 안내 문서 */
+.pf-doc h3 {
+  margin: 14px 0 6px;
+}
+.pf-doc h3:first-child {
+  margin-top: 0;
+}
+.pf-doc p,
+.pf-doc li {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #334155;
+}
+.pf-doc ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.pf-link {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--pf-purple);
+  font-weight: 700;
+}
+
+/* 프로필 편집 */
+.pf-edit-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.pf-edit-form .pf-avatar {
+  align-self: center;
+}
+.pf-edit-form label {
+  font-weight: 700;
+  margin-top: 6px;
+}
+.pf-edit-form input {
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid #d8dce6;
+  font-size: 16px;
+  background: #fff;
+}
+.pf-edit-form input:focus {
+  outline: none;
+  border-color: var(--pf-purple);
+  box-shadow: 0 0 0 3px #6366f133;
+}
+.pf-primary {
+  min-height: 50px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(90deg, var(--pf-purple), var(--pf-violet));
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pf-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 계정 탈퇴 */
+.pf-leave {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pf-warn {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fef2f2;
+  color: #dc2626;
+}
+.pf-warn p {
+  margin: 0;
+  color: #7f1d1d;
+  line-height: 1.5;
+}
+.pf-lose {
+  list-style: none;
+  margin: 0;
+  padding: 4px 14px;
+  background: #fff;
+  border: 1px solid var(--pf-line);
+  border-radius: 14px;
+}
+.pf-lose li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  color: var(--pf-purple);
+}
+.pf-lose li + li {
+  border-top: 1px solid #f1ece0;
+}
+.pf-lose span {
+  display: flex;
+  flex-direction: column;
+}
+.pf-lose b {
+  color: var(--pf-ink);
+}
+.pf-lose small {
+  color: var(--pf-sub);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.pf-alts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pf-alt {
+  background: #fff;
+  border: 1px solid var(--pf-line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.pf-alt-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: var(--pf-purple);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.pf-alt-head > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pf-alt-head b {
+  color: var(--pf-ink);
+}
+.pf-alt-head small {
+  color: var(--pf-sub);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.pf-alt-head > svg:last-child {
+  color: #94a3b8;
+}
+.pf-alt-head[aria-expanded='true'] > svg:last-child {
+  transform: rotate(90deg);
+}
+.pf-alt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 14px 10px 48px;
+}
+.pf-alt-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+}
+.pf-alt-list small {
+  color: var(--pf-sub);
+}
+.pf-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--pf-line);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pf-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--pf-purple);
+}
+.pf-danger {
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pf-danger:disabled {
+  background: #f3c3bd;
+  cursor: not-allowed;
+}
+.pf-cancel {
+  min-height: 48px;
+  border: 1px solid #d8dce6;
+  border-radius: 14px;
+  background: #fff;
+  color: #334155;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 모바일: 평단가 2줄 (종목명·층 | 평단가·수익률), 아래 버튼은 Safe Area 위 */
+@media (max-width: 600px) {
+  .pf-scroll {
+    padding: 18px 16px 12px;
+  }
+  .pf-head h2 {
+    font-size: 21px;
+  }
+  .pf-avatar {
+    width: 60px !important;
+    height: 60px !important;
+  }
+  .pf-edit-form .pf-avatar {
+    width: 80px !important;
+    height: 80px !important;
+  }
+  .pf-edit {
+    padding: 0 12px;
+  }
+  .pf-stats b {
+    font-size: 17px;
+  }
+  .pf-stats > div {
+    flex-direction: column;
+    gap: 4px;
+    text-align: center;
+  }
+  .pf-stats span {
+    align-items: center;
+  }
+  .pf-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'badge name name go'
+      'badge val rate go';
+    row-gap: 4px;
+    padding: 12px;
+  }
+  .pf-row > :first-child {
+    grid-area: badge;
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .pf-name {
+    grid-area: name;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .pf-val {
+    grid-area: val;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 6px;
+    text-align: left;
+  }
+  .pf-rate {
+    grid-area: rate;
+    min-width: 0;
+    padding: 2px 7px;
+    font-size: 12px;
+  }
+  .pf-rate.none {
+    display: none;
+  }
+  .pf-go {
+    grid-area: go;
+    min-width: 56px;
+  }
+  .pf-val small {
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .pf-rate {
+    align-self: center;
+  }
+  .pf-go {
+    min-height: 40px;
+    align-self: center;
+  }
+  .pf-moves {
+    font-size: 13.5px;
+  }
+}

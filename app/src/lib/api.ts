@@ -32,7 +32,26 @@ export type MyPrice = {
   avgPrice: number
   floor: number
   baseFloor: number
+  /** 오늘 층이 바뀌는 평단가 변경·층 이동 남은 횟수 (빌딩마다 하루 1회, 0015 이전 서버에는 없다) */
+  movesLeft?: number
   updatedAt?: string
+}
+
+/** 내 활동 숫자 (본인 것만). 받은 반응·댓글은 다른 사람이 단 것만 센다 */
+export type MyActivity = { buildings: number; posts: number; reactions: number; comments: number }
+
+/** 내가 쓴 소식 (모든 빌딩) */
+export type MyPost = {
+  id: number
+  buildingId: BuildingId
+  floor: number
+  body: string
+  source_url: string | null
+  created_at: string
+  edited_at?: string | null
+  status: 'visible' | 'hidden'
+  reactions: number
+  comments: number
 }
 
 /** 첫 화면에 띄우는 마을 현황 (숫자만, 로그인 없이 읽는다) */
@@ -181,6 +200,8 @@ export interface Api {
   buildingStats(): Promise<BuildingStat[]>
   /** 내가 입력한 평단가 목록 (본인 것만) */
   myPrices(): Promise<MyPrice[]>
+  myActivity(): Promise<MyActivity>
+  listMyPosts(): Promise<MyPost[]>
   adminReports(): Promise<AdminReport[]>
   adminResolve(type: string, targetId: string, action: 'dismiss' | 'hide' | 'restrict'): Promise<void>
   /** 탈퇴: 계정과 기록을 모두 지운다 */
@@ -319,6 +340,12 @@ function supabaseApi(client: SupabaseClient): Api {
     },
     async myPrices() {
       return rpc<MyPrice[]>('my_residencies', {})
+    },
+    async myActivity() {
+      return rpc<MyActivity>('my_activity', {})
+    },
+    async listMyPosts() {
+      return rpc<MyPost[]>('list_my_posts', {})
     },
     async townHighlights() {
       return rpc<TownHighlights>('town_highlights', {})
@@ -684,7 +711,41 @@ function localApi(): Api {
       const { db, uid } = me()
       return Object.entries(db.residencies)
         .filter(([k]) => k.startsWith(`${uid}:`))
-        .map(([k, r]) => ({ buildingId: k.slice(uid.length + 1) as BuildingId, avgPrice: r.avgPrice, floor: r.floor, baseFloor: r.baseFloor }))
+        .map(([k, r]) => ({
+          buildingId: k.slice(uid.length + 1) as BuildingId,
+          avgPrice: r.avgPrice,
+          floor: r.floor,
+          baseFloor: r.baseFloor,
+          movesLeft: movesLeft(r.lastMovedAt ? new Date(r.lastMovedAt) : null),
+        }))
+    },
+    async myActivity() {
+      const { db, uid } = me()
+      const mine = (db.posts ?? []).filter((p) => p.author === uid).map((p) => p.id)
+      return {
+        buildings: Object.keys(db.residencies).filter((k) => k.startsWith(`${uid}:`)).length,
+        posts: mine.length,
+        reactions: (db.reactions ?? []).filter((x) => mine.includes(x.post) && x.user !== uid).length,
+        comments: (db.comments ?? []).filter((c) => mine.includes(c.post) && c.author !== uid).length,
+      }
+    },
+    async listMyPosts() {
+      const { db, uid } = me()
+      return (db.posts ?? [])
+        .filter((p) => p.author === uid)
+        .sort((a, b) => b.id - a.id)
+        .map((p) => ({
+          id: p.id,
+          buildingId: p.building,
+          floor: p.floor,
+          body: p.body,
+          source_url: p.source_url,
+          created_at: p.created_at,
+          edited_at: p.edited_at ?? null,
+          status: p.hidden ? ('hidden' as const) : ('visible' as const),
+          reactions: (db.reactions ?? []).filter((x) => x.post === p.id).length,
+          comments: (db.comments ?? []).filter((c) => c.post === p.id).length,
+        }))
     },
     async adminReports() {
       throw new ApiError('not_admin') // 운영자 검토는 Supabase 에서만

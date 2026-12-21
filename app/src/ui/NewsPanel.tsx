@@ -184,14 +184,14 @@ function MyPostMenu({ onEdit, onDelete }: { onEdit?: () => void; onDelete?: () =
   )
 }
 
-/** 내 글 고치기 폼 */
-function EditPost({
+/** 내 글 고치기 폼 (프로필의 '내가 쓴 소식'에서도 쓴다) */
+export function EditPost({
   post,
   onSave,
   onCancel,
   notify,
 }: {
-  post: NewsPost
+  post: Pick<NewsPost, 'body' | 'source_url'>
   onSave: (body: string, url: string) => Promise<void>
   onCancel: () => void
   notify: (m: string) => void
