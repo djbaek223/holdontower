@@ -2938,3 +2938,21 @@ button.small {
 .m-sheet-all .chev-down {
   transform: rotate(90deg);
 }
+/* 빌딩 설명: 폭이 모자라면 '·' 단위로 줄바꿈 (예: 120층이 '1…'로 잘리지 않게) */
+.town-search-text small.count-meta,
+.dir-text small.count-meta {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+}
+.count-meta > span {
+  white-space: nowrap;
+}
+/* 내 빌딩 순서 버튼은 조금 좁게 (누르는 영역은 그대로 44px) */
+.dir-order .icon-btn {
+  width: 32px;
+}
+.dir-order .icon-btn::after {
+  inset: -4px -2px;
+}
