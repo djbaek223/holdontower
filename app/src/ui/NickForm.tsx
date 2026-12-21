@@ -7,7 +7,7 @@ import { suggestUniqueNickname } from '../lib/nickname'
  * 제목 + 빌딩 그림, 별명 입력(사람 아이콘·그라데이션 테두리) + 별명 추천, 그라데이션 '마을로 들어가기' 버튼.
  */
 
-export const APP_NAME = '존버 타운'
+export const APP_NAME = '존버시티'
 
 export function IntroTitle({ sub }: { sub: string }) {
   return (
