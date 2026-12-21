@@ -2112,8 +2112,7 @@ button.small {
 .dir-panel,
 .dir-toggle,
 .minimap,
-.m-sheet,
-.zoom-pair {
+.m-sheet {
   background: var(--glass);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   backdrop-filter: blur(14px) saturate(1.4);
@@ -2699,29 +2698,6 @@ button.small {
   align-items: center;
   gap: 10px;
   transition: bottom 0.25s ease, opacity 0.2s ease;
-}
-.zoom-pair {
-  display: flex;
-  flex-direction: column;
-  border-radius: 16px;
-  overflow: hidden;
-}
-.zoom-pair button {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 46px;
-  min-height: 0;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-}
-.zoom-pair button + button {
-  border-top: 1px solid #e2e8f0;
-}
-.zoom-pair button:active {
-  background: var(--brand-soft);
 }
 .zoom-tools .focus-me {
   width: 48px;

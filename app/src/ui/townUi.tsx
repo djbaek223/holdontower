@@ -109,11 +109,6 @@ export const PlusIcon = (p: { size?: number }) => (
     <path d="M12 5v14M5 12h14" />
   </Icon>
 )
-export const MinusIcon = (p: { size?: number }) => (
-  <Icon {...p}>
-    <path d="M5 12h14" />
-  </Icon>
-)
 export const CloseIcon = (p: { size?: number }) => (
   <Icon {...p}>
     <path d="M18 6 6 18M6 6l12 12" />

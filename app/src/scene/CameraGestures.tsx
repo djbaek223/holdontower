@@ -34,8 +34,6 @@ const INERTIA_STOP_PX = 25
 const FOCUS_MS = 400
 /** 캐릭터를 따라가기 시작하는 확대 배율 (Player 의 추적 공식에서 follow = 1 이 되는 값) */
 const FOLLOW_ZOOM = 3.8
-/** 확대·축소 버튼 전환 시간 */
-const ZOOM_MS = 200
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
@@ -190,27 +188,9 @@ export function CameraGestures() {
 
   // 캐릭터 보기: 0.4초 동안 바라보는 점을 캐릭터로, 배율을 추적 배율까지 부드럽게 옮긴다
   const anim = useRef({ t0: 0, ms: FOCUS_MS, from: new Vector3(), zoomFrom: 1, zoomTo: 1 }).current
-  // 확대·축소 버튼: 0.2초 동안 부드럽게
-  const zoomAnim = useRef({ t0: 0, from: 1, to: 1, on: false }).current
   useFrame((_, rawDt) => {
     if (!controls) return
     cameraRig.azimuth = controls.getAzimuthalAngle()
-    if (cameraRig.zoomBy !== 1) {
-      const base = zoomAnim.on ? zoomAnim.to : camera.zoom
-      Object.assign(zoomAnim, {
-        t0: performance.now(),
-        from: camera.zoom,
-        to: Math.max(controls.minZoom, Math.min(controls.maxZoom, base * cameraRig.zoomBy)),
-        on: true,
-      })
-      cameraRig.zoomBy = 1
-    }
-    if (zoomAnim.on) {
-      const k = Math.min(1, (performance.now() - zoomAnim.t0) / ZOOM_MS)
-      camera.zoom = zoomAnim.from + (zoomAnim.to - zoomAnim.from) * ease(k)
-      camera.updateProjectionMatrix()
-      if (k >= 1) zoomAnim.on = false
-    }
     // 두 손가락 제스처는 프레임마다 한 번 (두 손가락 이동이 모두 반영된 뒤)
     const multi = townGesture.flush()
     if (multi) applyRef.current?.(multi)
@@ -265,7 +245,6 @@ export function CameraGestures() {
       anim.t0 = performance.now()
       anim.ms = cameraRig.focusMs
       cameraRig.focusMs = FOCUS_MS
-      zoomAnim.on = false
       anim.from.copy(controls.target)
       anim.zoomFrom = camera.zoom
       anim.zoomTo = cameraRig.focusZoom
