@@ -186,8 +186,9 @@ export function Character({
         <planeGeometry args={[1.7, 1.7]} />
         <meshBasicMaterial map={blobTexture()} transparent depthWrite={false} />
       </mesh>
+      {/* 캐릭터 이름은 빌딩 이름표(종목명·등락률)보다 아래 층 (Building.tsx 의 zIndexRange) */}
       {!hideName && (
-        <Html position={[0, (MODEL_HEIGHT + 0.35) * CHARACTER_SCALE, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, (MODEL_HEIGHT + 0.35) * CHARACTER_SCALE, 0]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
           <div className="nametag">{nickname}</div>
         </Html>
       )}
