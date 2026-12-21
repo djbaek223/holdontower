@@ -36,6 +36,8 @@ export class LoungeRoom extends Room<{ state: LoungeState }> {
     used.add(n)
     roomNumbers.set(this.floorKey, used)
     this.state.roomNo = n
+    // 접속 현황(/stats)이 층별 인원을 셀 수 있게 (인원수만 밖으로 나간다)
+    this.setMetadata({ building: options.building, floor: Number(options.floor) })
 
     this.onMessage('move', (client, m: { x?: unknown; z?: unknown; yaw?: unknown }) => {
       const p = this.state.players.get(client.sessionId)
