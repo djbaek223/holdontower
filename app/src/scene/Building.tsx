@@ -173,17 +173,19 @@ export function Building({ b }: { b: BuildingConfig }) {
           zIndexRange={sel ? [6, 6] : [5, 0]}
           style={{ pointerEvents: 'none' }}
         >
-          <div className={`bldg-tag ${change?.level === 'surge' || change?.level === 'plunge' ? `glow-${change.level}` : ''} ${sel ? 'sel' : ''}`} style={sel ? undefined : { borderColor: b.brand.color }}>
-            <i style={{ background: b.brand.color }} />
-            {b.name}
-            {fav && <span className="fav" aria-label="내 빌딩">★</span>}
-            {/* 오늘 등락 (전일 종가 대비, 약 20분 지연) */}
+          <div className={`bldg-label ${sel ? 'sel' : ''}`}>
+            {/* 위 줄: 오늘 등락 (전일 종가 대비, 약 20분 지연) */}
             {change && (
-              <span className={`chg ${change.level}`} aria-label={changeLabel(change)}>
+              <span className={`chg-pill ${change.level}`} aria-label={changeLabel(change)}>
                 <b>{change.mark}</b>
                 {change.text}
               </span>
             )}
+            {/* 아래 줄: 기업명 */}
+            <div className="bldg-tag" style={sel ? undefined : { borderColor: b.brand.color }}>
+              {b.name}
+              {fav && <span className="fav" aria-label="내 빌딩">★</span>}
+            </div>
           </div>
         </Html>
       )}
