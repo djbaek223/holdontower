@@ -4,6 +4,11 @@ import { cameraRig, player, useApp } from '../store'
 import { api, LOGIN_ENABLED } from '../lib/api'
 import { MyInfo } from './MyInfo'
 import { onInteraction, type Interaction } from '../scene/touchGesture'
+import { useTownStatsPolling } from '../lib/townStats'
+import { TownSearch } from './TownSearch'
+import { BuildingPanel, FavoritesBar, MobileSheet, useSeedFavorites } from './BuildingDirectory'
+import { MiniMap } from './MiniMap'
+import { LocateIcon, MapIcon, MinusIcon, PlusIcon, MOBILE_QUERY, useMedia } from './townUi'
 
 const IS_TOUCH = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
 const HINT_SEEN_KEY = 'sbc.touchHintSeen'
@@ -133,6 +138,10 @@ export function Hud({ nickname }: { nickname: string }) {
   const showLabels = useApp((s) => s.showLabels)
   const setShowLabels = useApp((s) => s.setShowLabels)
   const hint = useTouchHint()
+  const mobile = useMedia(MOBILE_QUERY)
+  const [panel, setPanel] = useState(false)
+  const [mapBig, setMapBig] = useState(false)
+  const [mapOpen, setMapOpen] = useState(false)
 
   return (
     <>
@@ -155,12 +164,12 @@ export function Hud({ nickname }: { nickname: string }) {
         )}
       </header>
 
-      {!inside && !IS_TOUCH && (
-        <p className="hint">땅을 클릭해 이동 · 드래그 회전 · 휠 줌 · WASD/화살표</p>
+      {!inside && !IS_TOUCH && !near && (
+        <p className="hint town-hint">땅을 클릭해 이동 · 드래그 회전 · 휠 줌 · WASD/화살표</p>
       )}
 
-      {!inside && IS_TOUCH && hint.open && (
-        <p className="hint touch" role="note">
+      {!inside && IS_TOUCH && hint.open && !near && (
+        <p className="hint touch town-hint" role="note">
           {TOUCH_HINT.map((t, i) => (
             // 항목 사이 공백은 span 밖에 둬야 그 자리에서 줄이 바뀔 수 있다
             <Fragment key={t}>
@@ -171,14 +180,42 @@ export function Hud({ nickname }: { nickname: string }) {
         </p>
       )}
 
-      {/* 데스크톱 전용: 마우스 끌기는 회전이라 지도를 옮길 방법이 없다 (터치는 한 손가락으로 옮긴다) */}
-      {!inside && !IS_TOUCH && <MapPad />}
+      {!inside && <TownStats />}
+      {!inside && <TownSearch showShortcut={!mobile && !IS_TOUCH} />}
+
+      {!inside &&
+        (mobile ? (
+          <MobileSheet />
+        ) : (
+          <>
+            <BuildingPanel open={panel} setOpen={setPanel} />
+            <FavoritesBar onMore={() => setPanel(true)} />
+          </>
+        ))}
+
+      {/* 미니맵: PC 왼쪽 아래 늘 보임, 모바일은 지도 버튼으로 */}
+      {!inside && !mobile && !panel && <MiniMap big={mapBig} setBig={setMapBig} />}
+      {!inside && mobile && mapOpen && <MiniMap big={mapBig} setBig={setMapBig} onClose={() => setMapOpen(false)} />}
+
+      {/* 데스크톱 전용: 마우스 끌기는 회전이라 지도를 옮길 방법이 없다 (터치는 한 손가락으로 옮긴다). 가운데는 내 위치 */}
+      {!inside && !mobile && <MapPad locate={<LocateButton away={cameraFree} />} />}
 
       {!inside && (
         <div className="map-tools">
           {IS_TOUCH && !hint.open && (
             <button className="map-tool help" onClick={hint.show} aria-label="조작 방법 보기" title="조작 방법">
               ?
+            </button>
+          )}
+          {mobile && (
+            <button
+              className={`map-tool map-toggle ${mapOpen ? 'on' : ''}`}
+              onClick={() => setMapOpen(!mapOpen)}
+              aria-pressed={mapOpen}
+              aria-label={mapOpen ? '미니맵 닫기' : '미니맵 보기'}
+              title="미니맵"
+            >
+              <MapIcon size={20} />
             </button>
           )}
           <button
@@ -194,20 +231,21 @@ export function Hud({ nickname }: { nickname: string }) {
               {!showLabels && <path d="M3 21 21 3" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />}
             </svg>
           </button>
-          <button
-            className={`map-tool focus-me ${cameraFree ? 'away' : ''}`}
-            onClick={() => {
-              cameraRig.focusRequested = true
-            }}
-            aria-label="내 캐릭터 위치로 카메라 이동"
-            title="내 캐릭터 보기"
-          >
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
-              <circle cx="12" cy="12" r="2.4" fill="currentColor" />
-              <path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-          </button>
+        </div>
+      )}
+
+      {/* 모바일: 오른쪽 아래 확대·축소와 내 위치 (아래 패널 위) */}
+      {!inside && mobile && (
+        <div className="zoom-tools">
+          <div className="zoom-pair" role="group" aria-label="확대·축소">
+            <button onClick={() => (cameraRig.zoomBy *= 1.4)} aria-label="확대">
+              <PlusIcon size={22} />
+            </button>
+            <button onClick={() => (cameraRig.zoomBy /= 1.4)} aria-label="축소">
+              <MinusIcon size={22} />
+            </button>
+          </div>
+          <LocateButton away={cameraFree} />
         </div>
       )}
 
@@ -224,7 +262,7 @@ export function Hud({ nickname }: { nickname: string }) {
       {info && <MyInfo onClose={() => setInfo(false)} />}
 
       {near && !inside && (
-        <button className="enter primary" onClick={() => enter(near)}>
+        <button className="enter primary town-enter" onClick={() => enter(near)}>
           {getBuilding(near).name} 빌딩 입장 <kbd>E</kbd>
         </button>
       )}
@@ -240,7 +278,30 @@ const PAD = [
   { key: 'down', x: 0, y: -1, label: '아래쪽 보기', d: 'M12 18 6 10h12z' },
 ] as const
 
-function MapPad() {
+/** 마을 현황 읽기(접속·입주민)와 처음 내 빌딩 채우기: 마을에 있는 동안만 */
+function TownStats() {
+  useTownStatsPolling()
+  useSeedFavorites()
+  return null
+}
+
+/** 내 위치 찾기: 카메라를 내 캐릭터로. 카메라가 캐릭터를 떠나 있으면 주 색으로 눈에 띄게 */
+function LocateButton({ away }: { away: boolean }) {
+  return (
+    <button
+      className={`map-tool focus-me ${away ? 'away' : ''}`}
+      onClick={() => {
+        cameraRig.focusRequested = true
+      }}
+      aria-label="내 위치 찾기"
+      title="내 위치 찾기"
+    >
+      <LocateIcon size={22} />
+    </button>
+  )
+}
+
+function MapPad({ locate }: { locate: React.ReactNode }) {
   const stop = () => {
     cameraRig.nudge = { x: 0, y: 0 }
   }
@@ -272,6 +333,7 @@ function MapPad() {
           </svg>
         </button>
       ))}
+      <div className="map-pad-center">{locate}</div>
     </div>
   )
 }

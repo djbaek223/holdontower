@@ -42,6 +42,9 @@ export type TownHighlights = {
   topBuilding: { buildingId: BuildingId; residents: number } | null
 }
 
+/** 마을 검색·빌딩 목록용 빌딩별 입주민 수 (숫자만, 로그인 없이 읽는다) */
+export type BuildingStat = { buildingId: BuildingId; residents: number; /** 가장 붐비는 층 */ topFloor: number }
+
 export type Session = { userId: string; email: string | null }
 
 /** 서버가 돌려주는 오류 코드 → 사용자에게 보여 줄 문장 */
@@ -169,6 +172,8 @@ export interface Api {
   nicknameAvailable(nickname: string): Promise<boolean>
   /** 첫 화면 마을 현황: 전체 입주민 수, 가장 붐비는 층·빌딩 (로그인 전에도 읽는다) */
   townHighlights(): Promise<TownHighlights>
+  /** 빌딩별 입주민 수와 가장 붐비는 층 (로그인 전에도 읽는다) */
+  buildingStats(): Promise<BuildingStat[]>
   /** 내가 입력한 평단가 목록 (본인 것만) */
   myPrices(): Promise<MyPrice[]>
   adminReports(): Promise<AdminReport[]>
@@ -306,6 +311,9 @@ function supabaseApi(client: SupabaseClient): Api {
     },
     async townHighlights() {
       return rpc<TownHighlights>('town_highlights', {})
+    },
+    async buildingStats() {
+      return rpc<BuildingStat[]>('building_stats', {})
     },
     async nicknameAvailable(nickname) {
       return rpc<boolean>('nickname_available', { p_nickname: nickname })
@@ -619,6 +627,23 @@ function localApi(): Api {
         topFloor: f ? { buildingId: f[0].split(':')[0] as BuildingId, floor: Number(f[0].split(':')[1]), residents: f[1] } : null,
         topBuilding: b ? { buildingId: b[0] as BuildingId, residents: b[1] } : null,
       }
+    },
+    async buildingStats() {
+      const db = load()
+      const per = new Map<string, Map<number, number>>()
+      for (const [k, r] of Object.entries(db.residencies)) {
+        const building = k.slice(k.lastIndexOf(':') + 1)
+        if (!BUILDINGS.some((b) => b.id === building)) continue
+        const m = per.get(building) ?? new Map<number, number>()
+        m.set(r.floor, (m.get(r.floor) ?? 0) + 1)
+        per.set(building, m)
+      }
+      return [...per]
+        .map(([buildingId, m]) => {
+          const floors = [...m].sort((a, b) => b[1] - a[1] || b[0] - a[0])
+          return { buildingId: buildingId as BuildingId, residents: floors.reduce((a, f) => a + f[1], 0), topFloor: floors[0][0] }
+        })
+        .sort((a, b) => b.residents - a.residents || (a.buildingId < b.buildingId ? -1 : 1))
     },
     async myPrices() {
       const { db, uid } = me()

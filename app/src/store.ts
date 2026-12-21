@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { Vector3 } from 'three'
 import type { BuildingConfig } from './config/buildings'
 import type { MyStatus, Session } from './lib/api'
+import { loadFavorites, moveFavorite, saveFavorites, toggleFavorite } from './lib/favorites'
 
 type BuildingId = BuildingConfig['id']
 
@@ -37,6 +38,14 @@ export const cameraRig = {
   nudge: { x: 0, y: 0 },
   /** 짧게 눌렀다 떼거나 키보드로 누르면 이 방향으로 until(performance.now)까지 조금 움직인다 */
   tap: { x: 0, y: 0, until: 0 },
+  /** 캐릭터 보기 전환 시간(ms). 빠른 이동은 조금 길게 (CameraGestures 가 쓰고 기본값으로 되돌린다) */
+  focusMs: 400,
+  /** 캐릭터 보기 배율 (baseZoom 의 배수). 0 이면 기본 (추적 배율, 지금보다 멀어지지 않음) */
+  focusZoom: 0,
+  /** 확대·축소 버튼: 이 배율만큼 부드럽게 (1 이면 없음) */
+  zoomBy: 1,
+  /** 카메라가 바라보는 방위각 (미니맵을 화면 방향에 맞춰 돌린다) */
+  azimuth: 0,
 }
 
 /** 마을에서 누른 대상 (빌딩 또는 주민) */
@@ -98,6 +107,14 @@ interface AppState {
   /** 마을 빌딩 이름표 보이기 (사용자 설정, 브라우저에 기억) */
   showLabels: boolean
   setShowLabels: (v: boolean) => void
+  /** 내 빌딩 바로가기 (브라우저에 기억). null 이면 아직 정한 적 없음 → 보유 종목으로 채운다 */
+  favorites: BuildingId[] | null
+  setFavorites: (list: BuildingId[]) => void
+  toggleFavorite: (id: BuildingId) => void
+  moveFavorite: (id: BuildingId, delta: number) => void
+  /** 빠른 이동으로 막 도착한 빌딩을 2초 동안 강조 (at = performance.now) */
+  highlight: { id: BuildingId; at: number } | null
+  flash: (id: BuildingId) => void
 }
 
 const LABELS_KEY = 'sbc.showLabels'
@@ -160,4 +177,26 @@ export const useApp = create<AppState>((set) => ({
     }
     set({ showLabels: v })
   },
+  favorites: loadFavorites(),
+  setFavorites: (list) => {
+    saveFavorites(list)
+    set({ favorites: list })
+  },
+  toggleFavorite: (id) =>
+    set((s) => {
+      const next = toggleFavorite(s.favorites ?? [], id)
+      saveFavorites(next)
+      return { favorites: next }
+    }),
+  moveFavorite: (id, delta) =>
+    set((s) => {
+      const next = moveFavorite(s.favorites ?? [], id, delta)
+      saveFavorites(next)
+      return { favorites: next }
+    }),
+  highlight: null,
+  flash: (id) => set({ highlight: { id, at: performance.now() } }),
 }))
+
+// 개발 중 브라우저 콘솔·자동 테스트에서 상태를 보기 위해 (배포 빌드에는 없음)
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __useApp: useApp })
