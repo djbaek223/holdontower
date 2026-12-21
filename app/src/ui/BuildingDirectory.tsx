@@ -3,6 +3,7 @@ import { BUILDINGS, getBuilding, type BuildingId } from '../config/buildings'
 import { api } from '../lib/api'
 import { searchBuildings } from '../lib/buildingSearch'
 import { FAVORITES_SHOWN } from '../lib/favorites'
+import { QUOTE_DELAY_NOTE } from '../lib/quote'
 import { popularBuildings, useTownStats } from '../lib/townStats'
 import { quickMove } from '../scene/quickMove'
 import { useApp } from '../store'
@@ -74,6 +75,9 @@ export function BuildingSections({ onGo, filter = true, autoFocus }: { onGo: (id
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름·코드·초성으로 찾기" aria-label="목록에서 빌딩 찾기" autoFocus={autoFocus} />
         </label>
       )}
+      <p className="count-legend">
+        입주민 <b className="now">3</b>/8명 = <b className="now">지금 접속</b> / 평단가 등록
+      </p>
       {found ? (
         <section>
           <h3>찾은 빌딩 {found.length}</h3>
@@ -99,6 +103,7 @@ export function BuildingSections({ onGo, filter = true, autoFocus }: { onGo: (id
             <h3>전체 빌딩 <span className="dir-sub">{BUILDINGS.length}곳</span></h3>
             <ul>{BUILDINGS.map((b) => <Row key={b.id} id={b.id} onGo={onGo} />)}</ul>
           </section>
+          <p className="dir-source">빌딩 위 등락률: 전일 종가 대비 · {QUOTE_DELAY_NOTE} · 출처 Yahoo Finance</p>
         </>
       )}
     </div>
@@ -190,10 +195,12 @@ export function BuildingPanel({ open, setOpen }: { open: boolean; setOpen: (v: b
 export type SheetSnap = 'peek' | 'mid' | 'full'
 const SNAPS: SheetSnap[] = ['peek', 'mid', 'full']
 
-/** 각 단계의 높이(px): 기본 = 바로가기 한 줄(약 140px, 보통 폰 화면의 15% 남짓), 중간 ≈ 46%, 전체 ≈ 88% */
-function snapHeight(s: SheetSnap, vh: number, safe: number) {
+/**
+ * 각 단계의 높이(px): 기본 = 바로가기 한 줄(약 140px), 중간 ≈ 40% (최대 360px, 마을이 절반 넘게 보이게), 전체 ≈ 88%
+ */
+export function snapHeight(s: SheetSnap, vh: number, safe: number) {
   if (s === 'peek') return Math.round(140 + safe)
-  if (s === 'mid') return Math.round(vh * 0.46)
+  if (s === 'mid') return Math.round(Math.max(Math.min(vh * 0.4, 360), 140 + safe + 80))
   // 위 검색창(약 100px)은 가리지 않는다
   return Math.round(Math.min(vh * 0.88, vh - 112))
 }
@@ -210,7 +217,7 @@ function safeBottom() {
 /**
  * 모바일 아래 슬라이드 패널 (지도 앱처럼 세 단계).
  *  - 기본(약 15%): 내 빌딩 바로가기를 좌우로 넘겨 본다
- *  - 중간(약 46%): 내 빌딩·인기 빌딩
+ *  - 중간(약 40%, 최대 360px): 내 빌딩·인기 빌딩
  *  - 전체(약 88%): 전체 빌딩 목록과 찾기
  * 손잡이를 위아래로 끌거나 눌러서 바꾼다. 평소엔 기본으로 두어 마을이 보이게 한다.
  */

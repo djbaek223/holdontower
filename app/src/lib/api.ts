@@ -69,6 +69,7 @@ export const ERROR_TEXT: Record<string, string> = {
   rate_limited: '조금 뒤에 다시 올려 주세요.',
   not_on_floor: '이 빌딩 입주민만 볼 수 있는 소식이에요.',
   post_not_found: '숨겨졌거나 없는 소식이에요.',
+  not_author: '내가 쓴 글만 고치거나 지울 수 있어요.',
   invalid_reaction: '없는 반응이에요.',
   crisis_detected: '이 글은 올리지 않았어요.',
   restricted: '신고 처리로 지금은 글을 쓰거나 라운지에 들어갈 수 없어요.',
@@ -89,6 +90,8 @@ export type NewsPost = {
   body: string
   source_url: string | null
   created_at: string
+  /** 고친 시각 (0014 이전 서버에는 없다) */
+  edited_at?: string | null
   /** 글쓴이가 글을 올린 층 */
   floor?: number
   author: string
@@ -155,6 +158,8 @@ export interface Api {
   // 3단계: 층 소식
   listNews(building: BuildingId): Promise<NewsPost[]>
   postNews(building: BuildingId, body: string, sourceUrl: string): Promise<void>
+  editMyPost(postId: number, body: string, sourceUrl: string): Promise<void>
+  deleteMyPost(postId: number): Promise<void>
   toggleReaction(postId: number, type: string): Promise<void>
   listComments(postId: number): Promise<NewsComment[]>
   addComment(postId: number, body: string): Promise<void>
@@ -275,6 +280,12 @@ function supabaseApi(client: SupabaseClient): Api {
     async postNews(building, body, sourceUrl) {
       await rpc('post_news', { p_building: building, p_body: body, p_source_url: sourceUrl || null })
     },
+    async editMyPost(postId, body, sourceUrl) {
+      await rpc('edit_my_post', { p_post: postId, p_body: body, p_source_url: sourceUrl || null })
+    },
+    async deleteMyPost(postId) {
+      await rpc('delete_my_post', { p_post: postId })
+    },
     async toggleReaction(postId, type) {
       await rpc('toggle_reaction', { p_post: postId, p_type: type })
     },
@@ -334,7 +345,7 @@ function supabaseApi(client: SupabaseClient): Api {
 // ---------- 로컬 임시 저장소 (Supabase 없이 개발·테스트용) ----------
 
 type LocalRow = { avgPrice: number; baseFloor: number; floor: number; lastMovedAt: string | null }
-type LocalPost = { id: number; building: BuildingId; floor: number; author: string; body: string; source_url: string | null; created_at: string; hidden?: boolean }
+type LocalPost = { id: number; building: BuildingId; floor: number; author: string; body: string; source_url: string | null; created_at: string; edited_at?: string; hidden?: boolean }
 type LocalComment = { id: number; post: number; author: string; body: string; created_at: string }
 type LocalDb = {
   session: Session | null
@@ -521,6 +532,7 @@ function localApi(): Api {
             body: p.body,
             source_url: p.source_url,
             created_at: p.created_at,
+            edited_at: p.edited_at ?? null,
             floor: p.floor,
             author: db.nicknames[p.author] ?? '이웃',
             author_id: p.author,
@@ -540,6 +552,29 @@ function localApi(): Api {
       const last = posts.filter((p) => p.author === uid).at(-1)
       if (last && Date.now() - Date.parse(last.created_at) < 30_000) throw new ApiError('rate_limited')
       posts.push({ id: (posts.at(-1)?.id ?? 0) + 1, building, floor: r.floor, author: uid, body, source_url: sourceUrl || null, created_at: new Date().toISOString() })
+      save(db)
+    },
+    async editMyPost(postId, body, sourceUrl) {
+      await wait()
+      const { db, uid } = me()
+      const p = (db.posts ?? []).find((x) => x.id === postId && !x.hidden)
+      if (!p) throw new ApiError('post_not_found')
+      if (p.author !== uid) throw new ApiError('not_author')
+      if (!body.trim()) throw new ApiError('empty_text')
+      p.body = body.trim()
+      p.source_url = sourceUrl.trim() || null
+      p.edited_at = new Date().toISOString()
+      save(db)
+    },
+    async deleteMyPost(postId) {
+      await wait()
+      const { db, uid } = me()
+      const p = (db.posts ?? []).find((x) => x.id === postId)
+      if (!p) throw new ApiError('post_not_found')
+      if (p.author !== uid) throw new ApiError('not_author')
+      db.posts = db.posts!.filter((x) => x.id !== postId)
+      db.reactions = (db.reactions ?? []).filter((x) => x.post !== postId)
+      db.comments = (db.comments ?? []).filter((c) => c.post !== postId)
       save(db)
     },
     async toggleReaction(postId, type) {

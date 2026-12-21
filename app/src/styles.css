@@ -2998,3 +2998,188 @@ button.small {
   border: 2.5px solid #fbbf24;
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35), 0 4px 12px rgba(20, 30, 50, 0.25);
 }
+
+/* 라운지 첫 방문 안내: 나가는 방법 (줄바꿈 허용, 닫기 버튼) */
+.toast.lounge-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: normal;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 32px));
+  font-weight: 600;
+  line-height: 1.45;
+}
+.toast.lounge-tip b {
+  color: #b45309;
+}
+.tip-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: #0000000d;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* 내 글 수정·삭제 */
+.post-head {
+  flex-wrap: wrap;
+}
+.post-menu-wrap {
+  position: relative;
+  margin-left: auto;
+}
+.post-menu-wrap .more {
+  min-width: 36px;
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: 1px;
+}
+.post-menu {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.post-head > .post-menu {
+  margin-left: auto;
+}
+.post-menu.pop {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 2;
+  background: #fff;
+  border: 1px solid #efe3d1;
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 6px 18px #0002;
+  white-space: nowrap;
+}
+.chip-btn.danger {
+  color: #b42318;
+  border-color: #f3c3bd;
+}
+.news-form.edit {
+  margin: 6px 0;
+}
+
+/* 평단가 입력: 현재가 기준점 · 통합 층 설명 */
+.quote-ref {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f4f1ec;
+  color: #2f2620;
+  font-size: 14px;
+}
+.quote-ref b {
+  font-size: 17px;
+}
+.quote-ref .qr-label {
+  font-weight: 700;
+  color: #6b5d50;
+}
+.quote-ref .qr-floor {
+  font-weight: 700;
+  color: #b45309;
+}
+.quote-ref .qr-time {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  color: #8a7a68;
+}
+.price-ok .vs {
+  font-weight: 600;
+  color: #6b5d50;
+}
+.merged-note {
+  margin: -4px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fff7e6;
+  color: #7a4a12;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.news-panel .done {
+  margin: 6px 0;
+  color: #1f7a45;
+  font-size: 13px;
+  font-weight: 600;
+}
+.post-menu-wrap .more {
+  text-decoration: none;
+}
+
+/* 갈 수 없는 곳 등 짧은 안내 */
+.hint-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 150px);
+  transform: translateX(-50%);
+  z-index: 60;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.82);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  animation: pop 0.18s ease-out;
+  white-space: nowrap;
+}
+
+/* 라운지 최근 대화: 들어오기 전 30분 안의 대화 */
+.chat-log li.past {
+  opacity: 0.78;
+}
+.chat-log .log-ago {
+  font-size: 11px;
+  color: #d6cfc6;
+}
+.chat-log .log-sep {
+  display: block;
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+}
+.chat-log .log-sep.now {
+  margin: 4px 0 0;
+  color: #a7f3d0;
+}
+
+/* 빌딩 목록 위: 입주민 숫자 읽는 법 */
+.count-legend {
+  margin: 4px 4px 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #64748b;
+}
+.count-legend .now {
+  color: #059669;
+  font-weight: 700;
+}
+.dir-source {
+  margin: 8px 4px 4px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+/* "현재가보다 n% 높아요"는 인식 확인 아래 줄에 */
+.price-ok {
+  flex-wrap: wrap;
+}
+.price-ok .vs {
+  flex-basis: 100%;
+  padding-left: 24px;
+  font-size: 0.92em;
+}

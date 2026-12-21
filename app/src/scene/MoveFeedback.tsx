@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { useApp } from '../store'
 import {
   CircleGeometry,
   Color,
@@ -87,6 +88,7 @@ export function showInvalidDestination(x: number, z: number) {
   bad.fresh = true
   bad.x = x
   bad.z = z
+  useApp.getState().showHint('여기는 갈 수 없어요')
 }
 
 type Phase = 'off' | 'appear' | 'idle' | 'arrive' | 'cancel'

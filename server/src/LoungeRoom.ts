@@ -3,6 +3,7 @@ import { EMOTES_LIST, ROOM_BOUNDS } from './rules.ts'
 import { SpamGuard, checkChat } from '../../app/src/lib/moderation.ts'
 import { AuthError, verify, type Who } from './auth.ts'
 import { LoungeState, Player } from './state.ts'
+import { RecentChat } from './recent.ts'
 
 /**
  * 층 라운지 방 (PRD F6·F7). 방 종류 하나("lounge")를 빌딩·층으로 나눠 쓴다 (filterBy).
@@ -12,10 +13,13 @@ import { LoungeState, Player } from './state.ts'
  *  - 채팅: 서버가 앱과 같은 규칙으로 다시 검사하고(개인정보·평단가·권유 차단, 금칙어 가림, 도배 방지)
  *          위기 표현이면 아무에게도 보내지 않고 보낸 사람에게만 'crisis' 를 돌려준다 (PRD F9)
  *  - 이모트, 새 소식 알림은 그대로 전달
+ *  - 최근 대화: 층마다 30분·20개만 메모리에 두고, 들어오는 사람에게 'history' 로 보낸다 (recent.ts)
  */
 
 /** 층마다 쓰고 있는 방 번호 (한 서버 프로세스 기준) */
 const roomNumbers = new Map<string, Set<number>>()
+/** 층별 최근 대화 (방이 비어 닫혀도 30분은 남는다) */
+export const recentChat = new RecentChat()
 
 type Opts = { building: string; floor: number; x?: number; z?: number; yaw?: number; token?: string; local?: { id?: string; nickname?: string } }
 
@@ -61,6 +65,7 @@ export class LoungeRoom extends Room<{ state: LoungeState }> {
       const s = this.spam.get(client.sessionId)!.check(c.text)
       if (!s.ok) return client.send('notice', { reason: s.reason })
       this.broadcast('chat', { id: who.id, nickname: who.nickname, text: c.text }, { except: client })
+      recentChat.add(this.floorKey, { id: who.id, nickname: who.nickname, text: c.text, at: Date.now() })
       client.send('chat:ok', { text: c.text }) // 가려진 글자까지 반영된 내 말
     })
 
@@ -96,6 +101,8 @@ export class LoungeRoom extends Room<{ state: LoungeState }> {
     p.z = Math.min(ROOM_BOUNDS.z1, Math.max(ROOM_BOUNDS.z0, Number(options.z) || 7))
     p.yaw = Number(options.yaw) || 0
     this.state.players.set(client.sessionId, p)
+    const lines = recentChat.get(this.floorKey)
+    if (lines.length) client.send('history', { lines, now: Date.now() })
   }
 
   onLeave(client: Client) {

@@ -67,6 +67,7 @@ export function spawnLobby(from: 'entrance' | 'elevator') {
   const jz = (Math.random() - 0.5) * 1.2
   me.script = null
   me.face = null
+  queuedWalk = null
   lobbyLift.force = null
   if (from === 'elevator') {
     // 엘리베이터 칸 안에서 시작해 문이 열린 채로 걸어 나온다
@@ -97,8 +98,8 @@ export function spawnLobby(from: 'entrance' | 'elevator') {
 }
 
 /** 엘리베이터에 타는 연출: 문이 열린 채 칸 안으로 걸어 들어가 돌아서고, 문이 닫히면 onDone */
-export function startBoarding(onDone: () => void) {
-  if (me.script) return
+export function startBoarding(onDone: () => void): boolean {
+  if (me.script?.stay) return false // 이미 타는 중
   const ex = ELEVATORS.reduce((a, b) => (Math.abs(b - me.pos.x) < Math.abs(a - me.pos.x) ? b : a))
   me.target = null
   me.path = []
@@ -113,6 +114,13 @@ export function startBoarding(onDone: () => void) {
       window.setTimeout(onDone, 900)
     },
   }
+  return true
+}
+
+/** 타기 연출이 끝나지 않고 멈췄을 때 풀어 준다 */
+export function cancelBoarding() {
+  if (me.script?.stay) me.script = null
+  lobbyLift.force = null
 }
 
 /** 현황판 앞까지 걸어가서 본다 */
@@ -593,8 +601,21 @@ function nearOf(p: Vector3): LobbyNear {
 /** 목적지: 경유점이 남았으면 마지막 점, 아니면 지금 향하는 점 (같은 목적지에서는 같은 객체) */
 const lobbyTarget = () => (me.path.length ? me.path[me.path.length - 1] : me.target)
 
+
+/** 걸어 나오는 연출 중에 누른 이동은 버리지 않고, 연출이 끝나면 이어서 한다 */
+let queuedWalk: (() => void) | null = null
+function runQueuedWalk() {
+  const q = queuedWalk
+  queuedWalk = null
+  if (q && !me.script) q()
+}
+
 function goTo(to: Vector3, then: LobbyAction | null) {
-  if (me.script) return // 엘리베이터 연출 중에는 움직이지 않는다
+  if (me.script) {
+    // 타는 중이면 무시, 내리며 걸어 나오는 중이면 끝난 뒤 이어서
+    if (!me.script.stay) queuedWalk = () => goTo(to, then)
+    return
+  }
   resolve(to)
   me.path = nav.findPath(me.pos, to)
   me.target = me.path.shift() ?? null
@@ -744,6 +765,7 @@ function Me({ nickname, onNear, onAction }: { nickname: string; onNear: (n: Lobb
         if (!sc.pts.length) {
           if (!sc.stay) me.script = null
           sc.done?.()
+          runQueuedWalk()
         }
       } else {
         tmp.divideScalar(d)

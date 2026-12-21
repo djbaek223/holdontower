@@ -9,6 +9,7 @@ import { Player } from './Player'
 import { Clouds } from './Clouds'
 import { CameraGestures } from './CameraGestures'
 import { MoveFeedback } from './MoveFeedback'
+import { clickBlocked } from './touchGesture'
 import { TownPeers } from './PresencePeers'
 
 /** 아이소메트릭 시점 방향 (오른쪽 앞 위에서 내려다봄) */
@@ -52,6 +53,10 @@ export function World({ nickname }: { nickname: string }) {
     <Canvas
       // 마을 안 이름표(캐릭터 이름·빌딩 이름표)는 이 층 안에만 쌓인다: 미니맵·패널·버튼 같은 화면 UI 아래로 지나간다
       style={{ zIndex: 0 }}
+      // 바다·하늘처럼 아무것도 없는 곳을 누르면 (드래그는 제외: r3f 가 걸러 준다) 갈 수 없다고 알려 준다
+      onPointerMissed={(e) => {
+        if (e.type === 'click' && !clickBlocked(0) && !useApp.getState().insideBuilding) useApp.getState().showHint('여기는 갈 수 없어요')
+      }}
       // 부드러운 그림자(PCF soft), 픽셀비 상한, 단색 Lambert 머티리얼
       shadows
       dpr={[1, 1.75]}

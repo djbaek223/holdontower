@@ -66,7 +66,7 @@ export function entryStartedAt(): number {
 }
 entryStartedAt() // 앱을 연 순간 기록
 
-interface AppState {
+export interface AppState {
   /** 로그인 상태를 처음 확인했는지 */
   authReady: boolean
   session: Session | null
@@ -113,6 +113,9 @@ interface AppState {
   /** 빠른 이동으로 막 도착한 빌딩을 2초 동안 강조 (at = performance.now) */
   highlight: { id: BuildingId; at: number } | null
   flash: (id: BuildingId) => void
+  /** 화면 아래 잠깐 뜨는 짧은 안내 (예: 갈 수 없는 곳) */
+  hint: { text: string; at: number } | null
+  showHint: (text: string) => void
 }
 
 const LABELS_KEY = 'sbc.showLabels'
@@ -194,6 +197,8 @@ export const useApp = create<AppState>((set) => ({
     }),
   highlight: null,
   flash: (id) => set({ highlight: { id, at: performance.now() } }),
+  hint: null,
+  showHint: (text) => set({ hint: { text, at: performance.now() } }),
 }))
 
 // 개발 중 브라우저 콘솔·자동 테스트에서 상태를 보기 위해 (배포 빌드에는 없음)

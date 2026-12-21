@@ -12,6 +12,8 @@ import { ModelViewer } from './scene/ModelViewer'
 import { IntroBackdrop } from './scene/IntroBackdrop'
 import { CrisisCard } from './ui/CrisisCard'
 import { AdminPage } from './ui/AdminPage'
+import { useRouteSync } from './ui/useRouteSync'
+import { HintToast } from './ui/HintToast'
 
 const VIEWER = new URLSearchParams(location.search).has('viewer')
 const ADMIN = new URLSearchParams(location.search).has('admin')
@@ -45,6 +47,8 @@ function Main() {
   useEffect(() => {
     if (userId && nickname) api.myStatus().then(setStatus).catch(() => {})
   }, [userId, nickname, setStatus])
+  // 주소(#/b/빌딩/층) ↔ 위치: 새로고침해도 그 자리, 링크로 빌딩 공유
+  useRouteSync(!!(userId && nickname) && !ADMIN && !VIEWER)
 
   if (!authReady) return <div className="overlay" aria-busy="true" />
   // 첫 화면(로그인·별명): 흐릿한 마을이 천천히 도는 배경 위에 카드. 배경은 화면이 바뀌어도 이어진다
@@ -68,6 +72,7 @@ function Main() {
       <Lobby />
       <FadeCover />
       <FloorScreen />
+      <HintToast />
     </>
   )
 }

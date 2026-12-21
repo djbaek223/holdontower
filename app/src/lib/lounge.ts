@@ -39,7 +39,8 @@ const EMOTE_TTL = 3000
 
 export type Peer = PeerState & { tx: number; tz: number; tyaw: number; seen: number }
 export type Bubble = { text: string; kind: 'chat' | 'emote'; at: number }
-export type ChatLine = { id: string; nickname: string; text: string; at: number; mine: boolean }
+/** past = 들어오기 전에 오간 최근 대화 (서버가 30분 동안 들고 있다가 보내 준다) */
+export type ChatLine = { id: string; nickname: string; text: string; at: number; mine: boolean; past?: boolean }
 
 export const roomName = (b: BuildingId, floor: number, n: number) => `lounge:${b}:${floor}:${n}`
 
@@ -166,6 +167,7 @@ export class LoungeSession {
       room.onMessage('notice', (m: { reason?: string }) => this.noticeListeners.forEach((f) => f(String(m?.reason ?? ''))))
       room.onMessage('crisis', () => this.crisisListeners.forEach((f) => f()))
       room.onMessage('chat:ok', () => {})
+      room.onMessage('history', (m: { lines?: unknown; now?: unknown }) => this.loadHistory(m))
       room.onLeave(() => {
         if (this.closed) return
         this.cRoom = null
@@ -327,6 +329,24 @@ export class LoungeSession {
         this.emit()
       }
     }
+  }
+
+  /** 들어오기 전 최근 대화를 대화 기록 앞에 붙인다 (받는 쪽에서도 다시 검사, 차단한 사람 제외) */
+  private loadHistory(m: { lines?: unknown; now?: unknown }) {
+    const lines = Array.isArray(m?.lines) ? (m.lines as Record<string, unknown>[]) : []
+    const serverNow = Number(m?.now) || Date.now()
+    const now = performance.now()
+    const past: ChatLine[] = []
+    for (const l of lines.slice(-20)) {
+      const id = String(l.id ?? '')
+      const c = checkChat(String(l.text ?? ''))
+      if (!id || !c.ok || this.blocked.has(id)) continue
+      const age = Math.max(0, serverNow - (Number(l.at) || serverNow))
+      past.push({ id, nickname: String(l.nickname ?? '이웃').slice(0, 12), text: c.text, at: now - age, mine: id === this.me.id, past: true })
+    }
+    if (!past.length) return
+    this.log = [...past, ...this.log.filter((l) => !l.past)].slice(-50)
+    this.emit()
   }
 
   private pushLog(line: ChatLine) {
