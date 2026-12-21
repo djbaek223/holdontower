@@ -1841,6 +1841,7 @@ button.small {
   filter: blur(3px) saturate(1.05);
   transform: scale(1.04);
 }
+.intro-backdrop .bldg-label,
 .intro-backdrop .bldg-tag {
   display: none;
 }
@@ -2112,8 +2113,7 @@ button.small {
 .dir-panel,
 .dir-toggle,
 .minimap,
-.m-sheet,
-.zoom-pair {
+.m-sheet {
   background: var(--glass);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   backdrop-filter: blur(14px) saturate(1.4);
@@ -2581,10 +2581,14 @@ button.small {
   stroke: #fff;
   stroke-width: 2;
 }
-.mm-bldg:hover rect,
-.mm-bldg.sel rect {
+.mm-bldg:hover rect {
   stroke: var(--brand);
   stroke-width: 4;
+}
+/* 고른 빌딩: 3D 외곽선과 같은 금색 */
+.mm-bldg.sel rect {
+  stroke: #fbbf24;
+  stroke-width: 5;
 }
 .mm-fav {
   fill: #fbbf24;
@@ -2699,29 +2703,6 @@ button.small {
   align-items: center;
   gap: 10px;
   transition: bottom 0.25s ease, opacity 0.2s ease;
-}
-.zoom-pair {
-  display: flex;
-  flex-direction: column;
-  border-radius: 16px;
-  overflow: hidden;
-}
-.zoom-pair button {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 46px;
-  min-height: 0;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-}
-.zoom-pair button + button {
-  border-top: 1px solid #e2e8f0;
-}
-.zoom-pair button:active {
-  background: var(--brand-soft);
 }
 .zoom-tools .focus-me {
   width: 48px;
@@ -2942,53 +2923,78 @@ button.small {
   font-weight: 700;
 }
 
-/* 빌딩 이름표 등락: 상승 빨강, 하락 파랑, 보합 회색, ±5% 이상은 은은한 발광 */
-.bldg-tag .chg {
+/* 빌딩 이름표: 위 줄 등락 알약(채운 색), 아래 줄 기업명 알약 */
+.bldg-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+}
+.bldg-label .bldg-tag {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border-width: 1.5px;
+}
+.chg-pill {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  margin-left: 3px;
-  padding-left: 6px;
-  border-left: 1px solid #e2e8f0;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: #fff;
+  font: 800 12px/1.2 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  white-space: nowrap;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 6px rgba(20, 30, 50, 0.22);
 }
-.bldg-tag .chg b {
-  font-size: 0.78em;
+.chg-pill b {
+  font-size: 0.8em;
   font-weight: 900;
 }
-.bldg-tag .chg.up,
-.bldg-tag .chg.surge {
-  color: #ef4444;
+/* 상승 빨강, 하락 파랑, 보합 회색 */
+.chg-pill.up,
+.chg-pill.surge {
+  background: #ef4444;
 }
-.bldg-tag .chg.down,
-.bldg-tag .chg.plunge {
-  color: #2563eb;
+.chg-pill.down,
+.chg-pill.plunge {
+  background: #2563eb;
 }
-.bldg-tag .chg.flat {
-  color: #94a3b8;
+.chg-pill.flat {
+  background: #94a3b8;
 }
-.bldg-tag.glow-surge {
+/* ±5% 이상: 같은 색 + 은은한 발광 */
+.chg-pill.surge {
   animation: glow-red 2.4s ease-in-out infinite;
 }
-.bldg-tag.glow-plunge {
+.chg-pill.plunge {
   animation: glow-blue 2.4s ease-in-out infinite;
 }
-.bldg-tag .chg.surge {
-  text-shadow: 0 0 6px rgba(239, 68, 68, 0.45);
-}
-.bldg-tag .chg.plunge {
-  text-shadow: 0 0 6px rgba(37, 99, 235, 0.45);
-}
 @keyframes glow-red {
-  0%, 100% { box-shadow: 0 2px 6px rgba(20, 30, 50, 0.18), 0 0 6px 1px rgba(239, 68, 68, 0.35); }
-  50% { box-shadow: 0 2px 6px rgba(20, 30, 50, 0.18), 0 0 14px 3px rgba(239, 68, 68, 0.55); }
+  0%, 100% { box-shadow: 0 2px 6px rgba(20, 30, 50, 0.18), 0 0 6px 1px rgba(239, 68, 68, 0.45); }
+  50% { box-shadow: 0 2px 6px rgba(20, 30, 50, 0.18), 0 0 16px 4px rgba(239, 68, 68, 0.65); }
 }
 @keyframes glow-blue {
-  0%, 100% { box-shadow: 0 2px 6px rgba(20, 30, 50, 0.18), 0 0 6px 1px rgba(37, 99, 235, 0.35); }
-  50% { box-shadow: 0 2px 6px rgba(20, 30, 50, 0.18), 0 0 14px 3px rgba(37, 99, 235, 0.55); }
+  0%, 100% { box-shadow: 0 2px 6px rgba(20, 30, 50, 0.18), 0 0 6px 1px rgba(37, 99, 235, 0.45); }
+  50% { box-shadow: 0 2px 6px rgba(20, 30, 50, 0.18), 0 0 16px 4px rgba(37, 99, 235, 0.65); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bldg-tag.glow-surge { animation: none; box-shadow: 0 0 10px 2px rgba(239, 68, 68, 0.45); }
-  .bldg-tag.glow-plunge { animation: none; box-shadow: 0 0 10px 2px rgba(37, 99, 235, 0.45); }
+  .chg-pill.surge { animation: none; box-shadow: 0 0 12px 3px rgba(239, 68, 68, 0.55); }
+  .chg-pill.plunge { animation: none; box-shadow: 0 0 12px 3px rgba(37, 99, 235, 0.55); }
+}
+@media (max-width: 600px) {
+  .chg-pill { font-size: 10.5px; padding: 2px 8px; }
+  .bldg-label { gap: 3px; }
+  .bldg-label .bldg-tag { padding: 3px 9px; }
+}
+
+/* 고른 빌딩 이름표: 금색 테두리 (3D 외곽선과 같은 색), 조금 크게 */
+.bldg-label.sel {
+  transform: scale(1.08);
+}
+.bldg-label.sel .bldg-tag {
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35), 0 4px 12px rgba(20, 30, 50, 0.25);
 }

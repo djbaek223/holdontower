@@ -5,29 +5,29 @@ import type { BuildingConfig } from '../config/buildings'
 import { useApp } from '../store'
 import { BUILDING_SIZE } from './layout'
 
-/** 강조 색 (디자인 가이드 주 색 #6366F1, 보조 #8B5CF6) */
-const PRIMARY = '#6366f1'
-const SECONDARY = '#8b5cf6'
+/** 강조 색: 앰버 골드. 초록 잔디·하늘색 유리·흰 건물 어디서나 잘 보이고, 주가 색(빨강·파랑)과 겹치지 않는다 */
+const GOLD = '#fbbf24'
+const GOLD_DARK = '#d97706'
 /** 빠른 이동으로 도착한 빌딩을 강조하는 시간 */
 export const HIGHLIGHT_MS = 2000
-const EDGE = 0.22
+const EDGE = 0.45
 
 const box = new Box3()
 const size = new Vector3()
 
 /**
  * 고른 빌딩 둘레 강조.
- *  - 선택: 건물 외곽선 (바닥 사각형 + 세로 모서리 + 지붕 사각형)이 은은하게 숨 쉰다
+ *  - 선택: 금색 건물 외곽선 (바닥 사각형 + 세로 모서리 + 지붕 사각형)과 바닥에 옅게 깔리는 금색
  *  - 빠른 이동 도착: 2초 동안 바닥에서 퍼지는 고리와 빛기둥
  */
 export function BuildingFocus({ b, model }: { b: BuildingConfig; model: RefObject<Group | null> }) {
   const selected = useApp((s) => s.selected?.kind === 'building' && s.selected.id === b.id)
   const hl = useApp((s) => (s.highlight?.id === b.id ? s.highlight.at : null))
   const [height, setHeight] = useState(0)
-  const edgeMat = useMemo(() => new MeshBasicMaterial({ color: PRIMARY, transparent: true, opacity: 0.9, depthWrite: false }), [])
-  const ringMat = useMemo(() => new MeshBasicMaterial({ color: SECONDARY, side: DoubleSide, transparent: true, opacity: 0, depthWrite: false }), [])
-  const beamMat = useMemo(() => new MeshBasicMaterial({ color: '#a5b4fc', transparent: true, opacity: 0, depthWrite: false, side: DoubleSide }), [])
-  const pinMat = useMemo(() => new MeshBasicMaterial({ color: PRIMARY, transparent: true, opacity: 1 }), [])
+  const edgeMat = useMemo(() => new MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 1, depthWrite: false }), [])
+  const ringMat = useMemo(() => new MeshBasicMaterial({ color: GOLD_DARK, side: DoubleSide, transparent: true, opacity: 0, depthWrite: false }), [])
+  const beamMat = useMemo(() => new MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0, depthWrite: false, side: DoubleSide }), [])
+  const pinMat = useMemo(() => new MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 1 }), [])
   const ring = useRef<Mesh>(null)
   const beam = useRef<Mesh>(null)
   const pin = useRef<Group>(null)
@@ -41,7 +41,7 @@ export function BuildingFocus({ b, model }: { b: BuildingConfig; model: RefObjec
       if (size.y > 0.5) setHeight(size.y)
     }
     const now = performance.now()
-    edgeMat.opacity = 0.55 + 0.35 * (0.5 + 0.5 * Math.sin(now / 260))
+    edgeMat.opacity = 0.85 + 0.15 * (0.5 + 0.5 * Math.sin(now / 260)) // 늘 진하게, 살짝만 숨 쉰다
     const t = hl == null ? 1 : (now - hl) / HIGHLIGHT_MS
     const on = t >= 0 && t < 1
     if (ring.current) {
@@ -90,7 +90,7 @@ export function BuildingFocus({ b, model }: { b: BuildingConfig; model: RefObjec
         // 바닥에 옅게 깔리는 선택 영역
         <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
           <planeGeometry args={[w, d]} />
-          <meshBasicMaterial color={PRIMARY} transparent opacity={0.12} depthWrite={false} />
+          <meshBasicMaterial color={GOLD} transparent opacity={0.22} depthWrite={false} />
         </mesh>
       )}
       <mesh ref={ring} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} material={ringMat} visible={false} renderOrder={2}>

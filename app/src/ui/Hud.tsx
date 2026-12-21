@@ -9,7 +9,7 @@ import { useTownQuotesPolling } from '../lib/townQuotes'
 import { TownSearch } from './TownSearch'
 import { BuildingPanel, FavoritesBar, MobileSheet, useSeedFavorites } from './BuildingDirectory'
 import { MiniMap } from './MiniMap'
-import { LocateIcon, MapIcon, MinusIcon, PlusIcon, MOBILE_QUERY, useMedia } from './townUi'
+import { LocateIcon, MapIcon, MOBILE_QUERY, useMedia } from './townUi'
 
 const IS_TOUCH = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
 const HINT_SEEN_KEY = 'sbc.touchHintSeen'
@@ -235,17 +235,9 @@ export function Hud({ nickname }: { nickname: string }) {
         </div>
       )}
 
-      {/* 모바일: 오른쪽 아래 확대·축소와 내 위치 (아래 패널 위) */}
+      {/* 모바일: 오른쪽 아래 내 위치 (아래 패널 위). 확대·축소는 두 손가락 핀치로 */}
       {!inside && mobile && (
         <div className="zoom-tools">
-          <div className="zoom-pair" role="group" aria-label="확대·축소">
-            <button onClick={() => (cameraRig.zoomBy *= 1.4)} aria-label="확대">
-              <PlusIcon size={22} />
-            </button>
-            <button onClick={() => (cameraRig.zoomBy /= 1.4)} aria-label="축소">
-              <MinusIcon size={22} />
-            </button>
-          </div>
           <LocateButton away={cameraFree} />
         </div>
       )}

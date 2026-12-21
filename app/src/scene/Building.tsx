@@ -150,6 +150,7 @@ export function Building({ b }: { b: BuildingConfig }) {
   const showLabels = useApp((s) => s.showLabels)
   const fav = useApp((s) => !!s.favorites?.includes(b.id))
   const change = useTownQuotes((s) => s.changes[b.id])
+  const sel = useApp((s) => s.selected?.kind === 'building' && s.selected.id === b.id)
   const model = useRef<Group>(null)
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta)) return // 카메라 조작은 무시
@@ -169,20 +170,22 @@ export function Building({ b }: { b: BuildingConfig }) {
         <Html
           position={[b.position[0], 2.6, b.position[1] + (MODEL_SIZE.d / 2) * BUILDING_SCALE + 1.2]}
           center
-          zIndexRange={[5, 0]}
+          zIndexRange={sel ? [6, 6] : [5, 0]}
           style={{ pointerEvents: 'none' }}
         >
-          <div className={`bldg-tag ${change?.level === 'surge' || change?.level === 'plunge' ? `glow-${change.level}` : ''}`} style={{ borderColor: b.brand.color }}>
-            <i style={{ background: b.brand.color }} />
-            {b.name}
-            {fav && <span className="fav" aria-label="내 빌딩">★</span>}
-            {/* 오늘 등락 (전일 종가 대비, 약 20분 지연) */}
+          <div className={`bldg-label ${sel ? 'sel' : ''}`}>
+            {/* 위 줄: 오늘 등락 (전일 종가 대비, 약 20분 지연) */}
             {change && (
-              <span className={`chg ${change.level}`} aria-label={changeLabel(change)}>
+              <span className={`chg-pill ${change.level}`} aria-label={changeLabel(change)}>
                 <b>{change.mark}</b>
                 {change.text}
               </span>
             )}
+            {/* 아래 줄: 기업명 */}
+            <div className="bldg-tag" style={sel ? undefined : { borderColor: b.brand.color }}>
+              {b.name}
+              {fav && <span className="fav" aria-label="내 빌딩">★</span>}
+            </div>
           </div>
         </Html>
       )}
