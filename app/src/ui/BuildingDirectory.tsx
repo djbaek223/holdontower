@@ -17,7 +17,7 @@ import {
   PlusIcon,
   SearchIcon,
   StarIcon,
-  countMeta,
+  CountMeta,
 } from './townUi'
 
 /** 목록 한 줄: 로고, 이름, 코드·입주민·붐비는 층, 접속 인원, 별(내 빌딩), 순서 바꾸기 */
@@ -35,7 +35,7 @@ function Row({ id, rank, reorder, onGo }: { id: BuildingId; rank?: number; reord
         <BrandBadge b={b} size={40} />
         <span className="dir-text">
           <strong>{b.name}</strong>
-          <small>{countMeta(id, counts[id])}</small>
+          <CountMeta id={id} c={counts[id]} />
         </span>
         <OnlineChip n={counts[id]?.online} />
       </button>

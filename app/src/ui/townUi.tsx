@@ -53,13 +53,27 @@ export function BrandBadge({ b, size = 40 }: { b: BuildingConfig; size?: number 
   )
 }
 
-/** 검색 결과·목록의 한 줄 설명: "005930 · 입주민 8명 · 17층" */
-export function countMeta(id: BuildingId, c: BuildingCount | undefined) {
+/** 검색 결과·목록의 설명: "005930 · 입주민 8명 · 17층". 폭이 모자라면 항목 단위로 줄을 바꾼다 (중간에서 잘리지 않게) */
+export function CountMeta({ id, c }: { id: BuildingId; c: BuildingCount | undefined }) {
+  const parts = countMetaParts(id, c)
+  return (
+    <small className="count-meta">
+      {parts.map((p, i) => (
+        <span key={i}>
+          {i > 0 && ' · '}
+          {p}
+        </span>
+      ))}
+    </small>
+  )
+}
+
+export function countMetaParts(id: BuildingId, c: BuildingCount | undefined) {
   const b = getBuilding(id)
   const parts = [b.code]
   if (c?.residents != null) parts.push(`입주민 ${c.residents.toLocaleString('ko-KR')}명`)
   if (c?.topFloor != null && c.residents) parts.push(floorText(c.topFloor, b).replace(/ \(.*\)$/, ''))
-  return parts.join(' · ')
+  return parts
 }
 
 /** 지금 접속 인원 표시 (0명이면 없음) */
