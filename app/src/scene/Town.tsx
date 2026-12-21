@@ -139,7 +139,7 @@ export function Town({ npcs }: { npcs?: number } = {}) {
       {/* 마을 간판과 층 소식 게시판 */}
       <group position={SIGNBOARD.p}>
         <Prop id="signboard" parts={SIGNBOARD_PARTS} />
-        <TextPlane text="주식 빌딩 시티" w={6} h={1.25} p={[0, 3.95, 0.3]} opts={{ size: 110, width: 800, height: 166, color: '#6e4628' }} />
+        <TextPlane text="존버 타운" w={6} h={1.25} p={[0, 3.95, 0.3]} opts={{ size: 110, width: 800, height: 166, color: '#6e4628' }} />
         <TextPlane text="같은 층 이웃과 소식을 나눠요" w={5.6} h={0.6} p={[0, 3, 0.3]} opts={{ size: 50, width: 860, height: 92, color: '#8a6a4a' }} />
       </group>
       <group position={NEWS_BOARD.p}>

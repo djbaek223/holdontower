@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { IntroHighlight } from './IntroHighlight'
 import { api } from '../lib/api'
 import { useApp } from '../store'
-import { NICK_RE, suggestNickname } from '../lib/nickname'
+import { NICK_RE } from '../lib/nickname'
+import { EnterButton, IntroTitle, NickField } from './NickForm'
 
 /** 로그인 후 처음 한 번 닉네임 정하기. 중복은 서버가 막는다 (PRD F3) */
 export function NicknameGate() {
@@ -16,7 +17,7 @@ export function NicknameGate() {
     <div className="overlay intro">
       <IntroHighlight />
       <form
-        className="card"
+        className="card intro-card"
         onSubmit={async (e) => {
           e.preventDefault()
           if (!valid || busy) return
@@ -31,37 +32,18 @@ export function NicknameGate() {
           }
         }}
       >
-        <h1>닉네임 정하기</h1>
-        <p className="sub">마을과 같은 층 이웃에게 보이는 이름이에요. 실명이나 연락처는 쓰지 말아 주세요.</p>
-        <label htmlFor="nick">닉네임</label>
-        <div className="nick-row">
-          <input
-            id="nick"
-            autoFocus
-            maxLength={12}
-            placeholder="2~12자, 한글·영문·숫자"
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value.trim())
-              setError(null)
-            }}
-          />
-          <button
-            type="button"
-            className="ghost suggest"
-            onClick={() => {
-              setValue(suggestNickname())
-              setError(null)
-            }}
-          >
-            추천
-          </button>
-        </div>
+        <IntroTitle sub="마을과 같은 층 이웃에게 보이는 이름을 정해요. 실명이나 연락처는 쓰지 말아 주세요." />
+        <NickField
+          value={value}
+          invalid={!!value && !valid}
+          onChange={(v) => {
+            setValue(v)
+            setError(null)
+          }}
+        />
         {value && !valid && <p className="error">2~12자의 한글, 영문, 숫자, _만 쓸 수 있어요.</p>}
         {error && <p className="error">{error}</p>}
-        <button type="submit" className="primary" disabled={!valid || busy}>
-          {busy ? '확인하는 중…' : '마을로 들어가기'}
-        </button>
+        <EnterButton busy={busy} disabled={!valid || busy} />
         <button type="button" className="link" onClick={() => api.signOut()}>
           다른 계정으로 로그인
         </button>
