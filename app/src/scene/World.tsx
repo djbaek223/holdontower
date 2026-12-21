@@ -50,6 +50,8 @@ export function World({ nickname }: { nickname: string }) {
   const c = cameraRig.center
   return (
     <Canvas
+      // 마을 안 이름표(캐릭터 이름·빌딩 이름표)는 이 층 안에만 쌓인다: 미니맵·패널·버튼 같은 화면 UI 아래로 지나간다
+      style={{ zIndex: 0 }}
       // 부드러운 그림자(PCF soft), 픽셀비 상한, 단색 Lambert 머티리얼
       shadows
       dpr={[1, 1.75]}
