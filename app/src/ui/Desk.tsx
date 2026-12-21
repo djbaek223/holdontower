@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { BuildingConfig } from '../config/buildings'
 import { api, type Residency } from '../lib/api'
 import { calcFloor, floorNumber, floorText, parsePrice } from '../lib/floor'
 import { mergedNote, priceVsQuote } from '../lib/priceContext'
+import { useReleaseFocus } from '../lib/keyboardInset'
 import { kstTime, QUOTE_DELAY_NOTE, useQuote, won } from '../lib/quote'
 
 type View = 'home' | 'price' | 'leave'
@@ -144,6 +145,8 @@ function PriceForm({
   onCancel?: () => void
 }) {
   const [input, setInput] = useState('')
+  const formRef = useRef<HTMLFormElement>(null)
+  useReleaseFocus(formRef)
   const price = parsePrice(input)
   const valid = price !== null && price > 0 && price <= 1e11
   const preview = valid ? floorNumber(calcFloor(price, b), b) : null
@@ -156,6 +159,7 @@ function PriceForm({
 
   return (
     <form
+      ref={formRef}
       className="price-form"
       onSubmit={(e) => {
         e.preventDefault()

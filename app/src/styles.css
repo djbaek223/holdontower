@@ -26,6 +26,13 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 로비·라운지가 떠 있는 동안 바탕도 로비 색으로: iOS 가 키보드를 내린 뒤 화면 아래에 잠깐 틈을 남겨도 하늘색 띠가 보이지 않게 */
+html:has(.lobby-screen),
+html:has(.lobby-screen) body,
+html:has(.lobby-screen) #root {
+  background: var(--page-bg, #f6eddf);
+}
+
 canvas {
   touch-action: none;
   display: block;
