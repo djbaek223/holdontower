@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { movesBanner, returnRate } from './profile'
+import { contactLink, movesBanner, returnRate } from './profile'
 
 const p = (movesLeft?: number) => ({ buildingId: 'samsung' as const, avgPrice: 1, floor: 1, baseFloor: 1, movesLeft })
 
@@ -26,5 +26,26 @@ describe('movesBanner', () => {
     expect(movesBanner([p(0)])?.left).toBe(0)
     expect(movesBanner([p(undefined)])).toBeNull()
     expect(movesBanner([])).toBeNull()
+  })
+})
+
+describe('contactLink', () => {
+  const when = new Date('2026-12-21T03:00:00Z')
+  it('메일 주소는 제목·본문이 채워진 mailto 로 만든다', () => {
+    const l = contactLink(' help@example.com ', { nickname: '상한가박사', when })!
+    expect(l.kind).toBe('mail')
+    expect(l.address).toBe('help@example.com')
+    expect(l.href.startsWith('mailto:help@example.com?subject=')).toBe(true)
+    const body = decodeURIComponent(l.href.split('body=')[1])
+    expect(body).toContain('별명: 상한가박사')
+    expect(decodeURIComponent(l.href)).toContain('[존버시티] 문의')
+  })
+  it('mailto: 로 적어도 같은 결과', () => {
+    expect(contactLink('mailto:help@example.com')!.address).toBe('help@example.com')
+  })
+  it('웹 주소는 그대로, 그 밖은 null', () => {
+    expect(contactLink('https://forms.example.com/x')).toEqual({ kind: 'web', address: 'https://forms.example.com/x', href: 'https://forms.example.com/x' })
+    expect(contactLink('')).toBeNull()
+    expect(contactLink('그냥 글자')).toBeNull()
   })
 })

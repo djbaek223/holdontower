@@ -3538,6 +3538,18 @@ button.small {
   color: var(--pf-sub);
 }
 
+/* 문의 메일 안내 (메일 앱이 없을 때 대비) */
+.pf-notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
 /* 아래 고정: 닫기 | 계정 탈퇴 (회색 글씨 링크) */
 .pf-foot {
   flex: none;
