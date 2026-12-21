@@ -150,6 +150,7 @@ export function Building({ b }: { b: BuildingConfig }) {
   const showLabels = useApp((s) => s.showLabels)
   const fav = useApp((s) => !!s.favorites?.includes(b.id))
   const change = useTownQuotes((s) => s.changes[b.id])
+  const sel = useApp((s) => s.selected?.kind === 'building' && s.selected.id === b.id)
   const model = useRef<Group>(null)
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta)) return // 카메라 조작은 무시
@@ -169,10 +170,10 @@ export function Building({ b }: { b: BuildingConfig }) {
         <Html
           position={[b.position[0], 2.6, b.position[1] + (MODEL_SIZE.d / 2) * BUILDING_SCALE + 1.2]}
           center
-          zIndexRange={[5, 0]}
+          zIndexRange={sel ? [6, 6] : [5, 0]}
           style={{ pointerEvents: 'none' }}
         >
-          <div className={`bldg-tag ${change?.level === 'surge' || change?.level === 'plunge' ? `glow-${change.level}` : ''}`} style={{ borderColor: b.brand.color }}>
+          <div className={`bldg-tag ${change?.level === 'surge' || change?.level === 'plunge' ? `glow-${change.level}` : ''} ${sel ? 'sel' : ''}`} style={sel ? undefined : { borderColor: b.brand.color }}>
             <i style={{ background: b.brand.color }} />
             {b.name}
             {fav && <span className="fav" aria-label="내 빌딩">★</span>}

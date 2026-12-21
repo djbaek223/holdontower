@@ -2580,10 +2580,14 @@ button.small {
   stroke: #fff;
   stroke-width: 2;
 }
-.mm-bldg:hover rect,
-.mm-bldg.sel rect {
+.mm-bldg:hover rect {
   stroke: var(--brand);
   stroke-width: 4;
+}
+/* 고른 빌딩: 3D 외곽선과 같은 금색 */
+.mm-bldg.sel rect {
+  stroke: #fbbf24;
+  stroke-width: 5;
 }
 .mm-fav {
   fill: #fbbf24;
@@ -2967,4 +2971,11 @@ button.small {
 @media (prefers-reduced-motion: reduce) {
   .bldg-tag.glow-surge { animation: none; box-shadow: 0 0 10px 2px rgba(239, 68, 68, 0.45); }
   .bldg-tag.glow-plunge { animation: none; box-shadow: 0 0 10px 2px rgba(37, 99, 235, 0.45); }
+}
+
+/* 고른 빌딩 이름표: 금색 테두리 (3D 외곽선과 같은 색) */
+.bldg-tag.sel {
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35), 0 4px 12px rgba(20, 30, 50, 0.25);
+  transform: scale(1.08);
 }
