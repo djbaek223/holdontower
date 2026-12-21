@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Html } from '@react-three/drei'
-import { Color, InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
+import { Color, Group, InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
 import type { ThreeEvent } from '@react-three/fiber'
 import type { BuildingConfig } from '../config/buildings'
 import { useApp } from '../store'
@@ -13,6 +13,7 @@ import { Prop, hash, type Part } from './lowpoly'
 import { OfficeBuilding } from './OfficeBuilding'
 import { isCorp, isOffice } from './buildingDesign'
 import { CorpBuilding } from './CorpBuilding'
+import { BuildingFocus } from './BuildingFocus'
 
 const tmp = new Object3D()
 const tmpColor = new Color()
@@ -145,6 +146,8 @@ function FloorMarkers({ b }: { b: BuildingConfig }) {
 
 export function Building({ b }: { b: BuildingConfig }) {
   const showLabels = useApp((s) => s.showLabels)
+  const fav = useApp((s) => !!s.favorites?.includes(b.id))
+  const model = useRef<Group>(null)
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta)) return // 카메라 조작은 무시
     e.stopPropagation()
@@ -154,9 +157,10 @@ export function Building({ b }: { b: BuildingConfig }) {
   }
   return (
     <>
-      <group position={[b.position[0], 0, b.position[1]]} scale={BUILDING_SCALE} onClick={onClick}>
+      <group ref={model} position={[b.position[0], 0, b.position[1]]} scale={BUILDING_SCALE} onClick={onClick}>
         {isOffice(b) ? <OfficeBuilding b={b} /> : isCorp(b) ? <CorpBuilding b={b} /> : <Tower b={b} />}
       </group>
+      <BuildingFocus b={b} model={model} />
       {/* 마을에서 멀리서도 읽히는 이름표 (입구 앞). 오른쪽 아래 이름표 버튼으로 끄고 켠다 */}
       {showLabels && (
         <Html
@@ -168,6 +172,7 @@ export function Building({ b }: { b: BuildingConfig }) {
           <div className="bldg-tag" style={{ borderColor: b.brand.color }}>
             <i style={{ background: b.brand.color }} />
             {b.name}
+            {fav && <span className="fav" aria-label="내 빌딩">★</span>}
           </div>
         </Html>
       )}
