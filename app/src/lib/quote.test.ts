@@ -33,3 +33,17 @@ describe('quote', () => {
     expect(c.text).toBe('▲1,000 (+1.67%)')
   })
 })
+
+describe('모든 종목 시세 (/api/quote?all=1)', () => {
+  it('현재가·전일 종가만, 실패한 종목은 빼고 준다', async () => {
+    // @ts-expect-error JS 모듈 (Vercel 함수)
+    const { allQuotes, SYMBOLS } = await import('../../api/quote.js')
+    const rows = await allQuotes(async (s: string) => {
+      if (s === '000660.KS') throw new Error('upstream_500')
+      return { ...parseChart(yahoo), symbol: s }
+    })
+    expect(rows).toHaveLength(SYMBOLS.length - 1)
+    expect(rows[0]).toEqual({ symbol: '005930.KS', price: 61000, prevClose: 60000, time: 1700000300 })
+    expect(rows.some((r: { symbol: string }) => r.symbol === '000660.KS')).toBe(false)
+  })
+})

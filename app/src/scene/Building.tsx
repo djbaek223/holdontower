@@ -14,6 +14,8 @@ import { OfficeBuilding } from './OfficeBuilding'
 import { isCorp, isOffice } from './buildingDesign'
 import { CorpBuilding } from './CorpBuilding'
 import { BuildingFocus } from './BuildingFocus'
+import { useTownQuotes } from '../lib/townQuotes'
+import { changeLabel } from '../lib/priceChange'
 
 const tmp = new Object3D()
 const tmpColor = new Color()
@@ -147,6 +149,7 @@ function FloorMarkers({ b }: { b: BuildingConfig }) {
 export function Building({ b }: { b: BuildingConfig }) {
   const showLabels = useApp((s) => s.showLabels)
   const fav = useApp((s) => !!s.favorites?.includes(b.id))
+  const change = useTownQuotes((s) => s.changes[b.id])
   const model = useRef<Group>(null)
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta)) return // 카메라 조작은 무시
@@ -169,10 +172,17 @@ export function Building({ b }: { b: BuildingConfig }) {
           zIndexRange={[5, 0]}
           style={{ pointerEvents: 'none' }}
         >
-          <div className="bldg-tag" style={{ borderColor: b.brand.color }}>
+          <div className={`bldg-tag ${change?.level === 'surge' || change?.level === 'plunge' ? `glow-${change.level}` : ''}`} style={{ borderColor: b.brand.color }}>
             <i style={{ background: b.brand.color }} />
             {b.name}
             {fav && <span className="fav" aria-label="내 빌딩">★</span>}
+            {/* 오늘 등락 (전일 종가 대비, 약 20분 지연) */}
+            {change && (
+              <span className={`chg ${change.level}`} aria-label={changeLabel(change)}>
+                <b>{change.mark}</b>
+                {change.text}
+              </span>
+            )}
           </div>
         </Html>
       )}
