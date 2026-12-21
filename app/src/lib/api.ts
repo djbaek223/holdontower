@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { BUILDINGS, getBuilding, type BuildingConfig } from '../config/buildings'
 import { calcFloor, floorButtons, floorNumber, movesLeft, reachableFloors } from './floor'
+import { NICK_RE } from './nickname'
 
 /**
  * 서버와 주고받는 기능을 한곳에 모은다.
@@ -164,6 +165,8 @@ export interface Api {
   block(userId: string): Promise<void>
   unblock(userId: string): Promise<void>
   myBlocks(): Promise<{ id: string; nickname: string }[]>
+  /** 이 별명을 쓸 수 있는가 (형식이 맞고 다른 사람이 쓰지 않음, 로그인 전에도 확인한다) */
+  nicknameAvailable(nickname: string): Promise<boolean>
   /** 첫 화면 마을 현황: 전체 입주민 수, 가장 붐비는 층·빌딩 (로그인 전에도 읽는다) */
   townHighlights(): Promise<TownHighlights>
   /** 내가 입력한 평단가 목록 (본인 것만) */
@@ -303,6 +306,9 @@ function supabaseApi(client: SupabaseClient): Api {
     },
     async townHighlights() {
       return rpc<TownHighlights>('town_highlights', {})
+    },
+    async nicknameAvailable(nickname) {
+      return rpc<boolean>('nickname_available', { p_nickname: nickname })
     },
     async adminReports() {
       return rpc<AdminReport[]>('admin_reports', {})
@@ -587,6 +593,11 @@ function localApi(): Api {
     async myBlocks() {
       const { db, uid } = me()
       return (db.blocks ?? []).filter((b) => b.blocker === uid).map((b) => ({ id: b.blocked, nickname: db.nicknames[b.blocked] ?? '(탈퇴한 이웃)' }))
+    },
+    async nicknameAvailable(nickname) {
+      const db = load()
+      const me = db.session?.userId
+      return NICK_RE.test(nickname) && !Object.entries(db.nicknames).some(([u, n]) => u !== me && n.toLowerCase() === nickname.toLowerCase())
     },
     async townHighlights() {
       const db = load()

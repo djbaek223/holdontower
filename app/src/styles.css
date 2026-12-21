@@ -1905,3 +1905,183 @@ button.small {
     animation: none;
   }
 }
+
+/* 첫 화면 카드 (시안: 흰 카드, 파랑→보라 그라데이션 입력 테두리·버튼, 연보라 추천 버튼) */
+.overlay.intro {
+  grid-template-columns: minmax(0, 460px);
+}
+.card.intro-card {
+  padding: 30px 28px 24px;
+  border-radius: 28px;
+  gap: 12px;
+  background: #fffffff2;
+  box-shadow: 0 24px 60px #0f172a33;
+}
+.intro-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.intro-head h1 {
+  margin: 4px 0 10px;
+  font-size: 34px;
+  letter-spacing: -0.5px;
+  color: #0f172a;
+}
+.intro-head .sub {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #475569;
+  word-break: keep-all;
+}
+.intro-art {
+  flex: none;
+  margin-top: -4px;
+}
+.nick-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+.nick-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.card .nick-label label {
+  font-size: 17px;
+  color: #0f172a;
+}
+.nick-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #64748b;
+}
+.nick-hint svg {
+  color: #94a3b8;
+}
+.intro-card .nick-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+/* 그라데이션 테두리: 바깥 배경을 그라데이션, 안쪽을 흰색으로 */
+.nick-input {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(90deg, #3b82f6, #8b5cf6) border-box;
+  color: #475569;
+  transition: box-shadow 0.15s;
+}
+.nick-input:focus-within {
+  box-shadow: 0 0 0 4px #8b5cf622;
+}
+.nick-input.bad {
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(90deg, #ef4444, #f97316) border-box;
+}
+.card .nick-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 12px 0;
+  min-height: 52px;
+  background: transparent;
+  font-size: 17px;
+  color: #0f172a;
+}
+.card .nick-input input::placeholder {
+  color: #94a3b8;
+}
+.card .nick-input input:focus-visible {
+  outline: none;
+}
+.nick-suggest {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: #f3edff;
+  color: #7c3aed;
+  font-weight: 700;
+  font-size: 15px;
+  box-shadow: 0 4px 12px #7c3aed1f;
+  white-space: nowrap;
+}
+.nick-suggest:hover:not(:disabled) {
+  background: #ebe2ff;
+}
+.nick-suggest:disabled {
+  opacity: 0.7;
+}
+.intro-enter {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 58px;
+  border-radius: 18px;
+  background: linear-gradient(90deg, #60a5fa, #6366f1 55%, #7c3aed);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: 0 10px 24px #6366f140;
+  transition: filter 0.15s, transform 0.15s;
+}
+.intro-enter:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.intro-enter:disabled {
+  opacity: 0.8;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.intro-card .notice {
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #64748b;
+  word-break: keep-all;
+}
+.intro-card .error {
+  margin: 0;
+}
+@media (max-width: 420px) {
+  .card.intro-card {
+    padding: 24px 18px 20px;
+  }
+  .intro-head h1 {
+    font-size: 30px;
+  }
+  .intro-art {
+    width: 76px;
+    height: 59px;
+  }
+  .nick-suggest {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .nick-input {
+    padding: 0 10px;
+    gap: 8px;
+  }
+}

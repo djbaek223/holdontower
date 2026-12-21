@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { IntroHighlight } from './IntroHighlight'
 import { api, ApiError, fallBackToLocal } from '../lib/api'
 import { useApp } from '../store'
-import { NICK_RE, suggestNickname } from '../lib/nickname'
+import { NICK_RE } from '../lib/nickname'
+import { EnterButton, IntroTitle, NickField } from './NickForm'
 
 /**
  * 로그인을 끈 동안의 첫 화면: 별명만 넣고 바로 마을로 (VITE_LOGIN=google 이면 쓰지 않는다).
@@ -40,44 +41,24 @@ export function GuestEntry() {
     <div className="overlay intro">
       <IntroHighlight />
       <form
-        className="card"
+        className="card intro-card"
         onSubmit={(e) => {
           e.preventDefault()
           if (valid && !busy) enter()
         }}
       >
-        <h1>주식 빌딩 시티</h1>
-        <p className="sub">종목은 빌딩, 내 평단가는 층수. 같은 층 이웃과 소식을 나눠요.</p>
-        <label htmlFor="nick">별명</label>
-        <div className="nick-row">
-          <input
-            id="nick"
-            autoFocus
-            maxLength={12}
-            autoComplete="off"
-            placeholder="2~12자, 한글·영문·숫자"
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value.trim())
-              setError(null)
-            }}
-          />
-          <button
-            type="button"
-            className="ghost suggest"
-            onClick={() => {
-              setValue(suggestNickname())
-              setError(null)
-            }}
-          >
-            추천
-          </button>
-        </div>
+        <IntroTitle sub="종목은 빌딩, 내 평단가는 층수. 같은 층 이웃과 소식을 나눠요." />
+        <NickField
+          value={value}
+          invalid={!!value && !valid}
+          onChange={(v) => {
+            setValue(v)
+            setError(null)
+          }}
+        />
         {value && !valid && <p className="error">2~12자의 한글, 영문, 숫자, _만 쓸 수 있어요.</p>}
         {error && <p className="error">{error}</p>}
-        <button type="submit" className="primary" disabled={!valid || busy}>
-          {busy ? '들어가는 중…' : '마을로 들어가기'}
-        </button>
+        <EnterButton busy={busy} disabled={!valid || busy} />
         <p className="notice">마을과 같은 층 이웃에게 보이는 이름이에요. 실명이나 연락처는 쓰지 말아 주세요. 평단가는 자기 신고이며, 이 서비스는 투자 조언이 아닌 커뮤니티입니다.</p>
       </form>
     </div>
