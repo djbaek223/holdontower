@@ -1,7 +1,7 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Html } from '@react-three/drei'
-import { Color, Group, InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
-import type { ThreeEvent } from '@react-three/fiber'
+import { Box3, Color, Group, InstancedMesh, MeshBasicMaterial, Object3D } from 'three'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import type { BuildingConfig } from '../config/buildings'
 import { useApp } from '../store'
 import { clickBlocked, reportInteraction } from './touchGesture'
@@ -146,12 +146,28 @@ function FloorMarkers({ b }: { b: BuildingConfig }) {
   )
 }
 
+const roofBox = new Box3()
+/** 건물 꼭대기 높이 (모델이 다 그려진 뒤 한 번 잰다. 재기 전에는 null) */
+function useRoofY(model: React.RefObject<Group | null>) {
+  const [y, setY] = useState<number | null>(null)
+  useFrame(() => {
+    if (y != null || !model.current) return
+    roofBox.setFromObject(model.current)
+    if (roofBox.max.y > 0.5) setY(roofBox.max.y)
+  })
+  return y
+}
+
+/** 이름표를 지붕에서 띄우는 높이 (캐릭터 이름표와 겹치지 않게 건물 위에 둔다) */
+const LABEL_LIFT = 2.4
+
 export function Building({ b }: { b: BuildingConfig }) {
   const showLabels = useApp((s) => s.showLabels)
   const fav = useApp((s) => !!s.favorites?.includes(b.id))
   const change = useTownQuotes((s) => s.changes[b.id])
   const sel = useApp((s) => s.selected?.kind === 'building' && s.selected.id === b.id)
   const model = useRef<Group>(null)
+  const roofY = useRoofY(model)
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (clickBlocked(e.delta)) return // 카메라 조작은 무시
     e.stopPropagation()
@@ -165,10 +181,10 @@ export function Building({ b }: { b: BuildingConfig }) {
         {isOffice(b) ? <OfficeBuilding b={b} /> : isCorp(b) ? <CorpBuilding b={b} /> : <Tower b={b} />}
       </group>
       <BuildingFocus b={b} model={model} />
-      {/* 마을에서 멀리서도 읽히는 이름표 (입구 앞). 오른쪽 아래 이름표 버튼으로 끄고 켠다 */}
-      {showLabels && (
+      {/* 마을에서 멀리서도 읽히는 이름표 (건물 꼭대기 위). 오른쪽 아래 이름표 버튼으로 끄고 켠다 */}
+      {showLabels && roofY != null && (
         <Html
-          position={[b.position[0], 2.6, b.position[1] + (MODEL_SIZE.d / 2) * BUILDING_SCALE + 1.2]}
+          position={[b.position[0], roofY + LABEL_LIFT, b.position[1]]}
           center
           zIndexRange={sel ? [6, 6] : [5, 0]}
           style={{ pointerEvents: 'none' }}
