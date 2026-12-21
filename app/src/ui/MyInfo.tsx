@@ -3,7 +3,7 @@ import { api, type MyActivity, type MyPost, type MyPrice } from '../lib/api'
 import { BUILDINGS, type BuildingConfig, type BuildingId } from '../config/buildings'
 import { floorText } from '../lib/floor'
 import { NICK_RE } from '../lib/nickname'
-import { movesBanner, returnRate } from '../lib/profile'
+import { contactLink, movesBanner, returnRate } from '../lib/profile'
 import { QUOTE_DELAY_NOTE } from '../lib/quote'
 import { useTownQuotes, useTownQuotesPolling } from '../lib/townQuotes'
 import { useMyLook, type Look } from '../scene/Player'
@@ -33,6 +33,20 @@ export function MyInfo({ onClose }: { onClose: () => void }) {
   useTownQuotesPolling()
   const nickname = useApp((s) => s.nickname) ?? ''
   const status = useApp((s) => s.status)
+  const contact = contactLink(CONTACT_URL)
+  /** 메일 앱을 열고, 메일 앱이 없는 PC 를 위해 주소도 복사해 둔다 */
+  const sendContactMail = () => {
+    const link = contactLink(CONTACT_URL, { nickname, agent: navigator.userAgent.slice(0, 160) })
+    if (!link) return
+    window.location.href = link.href
+    const fallback = () => setNotice(`메일 앱이 열리지 않으면 ${link.address} 로 보내 주세요`)
+    if (!navigator.clipboard) return fallback()
+    navigator.clipboard.writeText(link.address).then(
+      () => setNotice(`메일 앱이 열리지 않으면 복사된 주소(${link.address})로 보내 주세요`),
+      fallback,
+    )
+  }
+  const [notice, setNotice] = useState<string | null>(null)
   const look = useMyLook()
   const [view, setView] = useState<View>('home')
   const [prices, setPrices] = useState<MyPrice[] | null>(null)
@@ -104,8 +118,21 @@ export function MyInfo({ onClose }: { onClose: () => void }) {
                 <MenuRow icon={<GearIcon />} title="설정" sub="이름표 표시, 내 빌딩(즐겨찾기), 차단한 이웃" onClick={() => setView('settings')} />
                 <MenuRow icon={<DocIcon />} title="이용 안내" onClick={() => setView('guide')} />
                 <MenuRow icon={<ShieldIcon />} title="개인정보 처리 안내" onClick={() => setView('privacy')} />
-                {CONTACT_URL && <MenuRow icon={<HelpIcon />} title="문의하기" href={CONTACT_URL} />}
+                {contact && (
+                  <MenuRow
+                    icon={<HelpIcon />}
+                    title="문의하기"
+                    sub={contact.kind === 'mail' ? `메일로 보내기 · ${contact.address}` : undefined}
+                    onClick={contact.kind === 'mail' ? sendContactMail : undefined}
+                    href={contact.kind === 'web' ? contact.href : undefined}
+                  />
+                )}
               </nav>
+              {notice && (
+                <p className="pf-notice" role="status">
+                  {notice}
+                </p>
+              )}
               {error && (
                 <p className="error" role="alert">
                   {error}
