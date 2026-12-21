@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { IntroHighlight } from './IntroHighlight'
 import { api } from '../lib/api'
 import { useApp } from '../store'
 import { NICK_RE, suggestNickname } from '../lib/nickname'
@@ -12,7 +13,8 @@ export function NicknameGate() {
   const valid = NICK_RE.test(value)
 
   return (
-    <div className="overlay">
+    <div className="overlay intro">
+      <IntroHighlight />
       <form
         className="card"
         onSubmit={async (e) => {

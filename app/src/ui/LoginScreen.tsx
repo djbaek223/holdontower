@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { IntroHighlight } from './IntroHighlight'
 import { api } from '../lib/api'
 
 /** 첫 화면: 구글로 시작하기 (PRD F3) */
@@ -18,7 +19,8 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="overlay">
+    <div className="overlay intro">
+      <IntroHighlight />
       <div className="card">
         <h1>주식 빌딩 시티</h1>
         <p className="sub">종목은 빌딩, 내 평단가는 층수. 같은 층 이웃과 소식을 나눠요.</p>
