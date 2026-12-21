@@ -83,4 +83,9 @@ export class LobbyRoom extends PresenceRoom {
   protected checkOptions(options: Opts) {
     if (!BUILDING_IDS.includes(String(options.building ?? ''))) throw new AuthError(400, 'bad_room')
   }
+  onCreate(options?: Opts) {
+    super.onCreate()
+    // 접속 현황(/stats)이 빌딩별 로비 인원을 셀 수 있게
+    this.setMetadata({ building: String(options?.building ?? '') })
+  }
 }

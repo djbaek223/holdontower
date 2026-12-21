@@ -2085,3 +2085,8 @@ button.small {
     gap: 8px;
   }
 }
+/* 실시간 접속 현황을 아직 못 받았을 때(입주 기록만): 회색 점, 깜빡임 없음 */
+.intro-highlight .live-dot.idle {
+  background: #94a3b8;
+  animation: none;
+}
