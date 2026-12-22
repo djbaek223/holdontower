@@ -9,13 +9,13 @@ import { useTownQuotes, useTownQuotesPolling } from '../lib/townQuotes'
 import { useMyLook, type Look } from '../scene/Player'
 import { useApp } from '../store'
 import { EditPost } from './NewsPanel'
-import { BrandBadge, ChevronRight, CloseIcon, StarIcon } from './townUi'
+import { BrandBadge, ChevronRight, CloseIcon } from './townUi'
 
 /** 문의하기·정식 개인정보 처리방침 주소 (배포 환경 변수로 정한다. 없으면 그 줄을 숨기거나 앱 안 요약만 보여 준다) */
 const CONTACT_URL = (import.meta.env.VITE_CONTACT_URL as string | undefined) || ''
 const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefined) || ''
 
-type View = 'home' | 'posts' | 'settings' | 'guide' | 'privacy' | 'leave' | 'edit'
+type View = 'home' | 'posts' | 'blocks' | 'guide' | 'privacy' | 'leave' | 'edit'
 
 const won = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}원`
 const shortFloor = (floor: number, b: BuildingConfig) => floorText(floor, b).replace(/ \(.*\)$/, '')
@@ -25,7 +25,7 @@ const shortFloor = (floor: number, b: BuildingConfig) => floorText(floor, b).rep
  *  - 머리: 캐릭터 얼굴, 별명, 프로필 편집(별명 바꾸기)
  *  - 활동 요약(입주 빌딩·올린 소식·받은 반응), 오늘 평단가 변경 횟수
  *  - 내 평단가: 평단가·현재가·내 평단가 대비 수익률, 내 층으로 바로 가기
- *  - 내가 쓴 소식(수정·삭제), 설정(이름표·내 빌딩·차단), 이용 안내, 개인정보 처리 안내, 문의하기
+ *  - 내가 쓴 소식(수정·삭제), 차단한 이웃, 이용 안내, 개인정보 처리 안내, 문의하기
  *  - 계정 탈퇴는 아래 회색 글씨 링크 → 지워지는 내용과 대안을 보여 주고, 확인 체크 뒤에만 탈퇴
  * 모두 본인에게만 보인다. 다른 사람에게는 평단가·수익률이 어디에도 나가지 않는다.
  */
@@ -85,7 +85,7 @@ export function MyInfo({ onClose }: { onClose: () => void }) {
 
   const titles: Record<Exclude<View, 'home'>, string> = {
     posts: '내가 쓴 소식',
-    settings: '설정',
+    blocks: '차단한 이웃',
     guide: '이용 안내',
     privacy: '개인정보 처리 안내',
     leave: '계정 탈퇴',
@@ -118,8 +118,8 @@ export function MyInfo({ onClose }: { onClose: () => void }) {
               <nav className="pf-menu" aria-label="내 정보 메뉴">
                 <MenuRow icon={<ChatIcon />} title="내가 쓴 소식" sub="빌딩별로 내가 올린 소식을 보고, 수정·삭제할 수 있어요." onClick={() => setView('posts')} />
               </nav>
-              <nav className="pf-menu" aria-label="설정과 안내">
-                <MenuRow icon={<GearIcon />} title="설정" sub="이름표 표시, 내 빌딩(즐겨찾기), 차단한 이웃" onClick={() => setView('settings')} />
+              <nav className="pf-menu" aria-label="관리와 안내">
+                <MenuRow icon={<UserBlockIcon />} title="차단한 이웃" sub="차단한 이웃을 보고 차단을 풀 수 있어요." onClick={() => setView('blocks')} />
                 <MenuRow icon={<DocIcon />} title="이용 안내" onClick={() => setView('guide')} />
                 <MenuRow icon={<ShieldIcon />} title="개인정보 처리 안내" onClick={() => setView('privacy')} />
                 {contact && (
@@ -167,11 +167,11 @@ export function MyInfo({ onClose }: { onClose: () => void }) {
             </header>
             <div className="pf-scroll">
               {view === 'posts' && <MyPosts />}
-              {view === 'settings' && <Settings />}
+              {view === 'blocks' && <Blocks />}
               {view === 'guide' && <Guide />}
               {view === 'privacy' && <Privacy />}
               {view === 'edit' && <EditProfile onDone={() => setView('home')} />}
-              {view === 'leave' && <Leave rows={rows ?? []} activity={activity} onChanged={load} onCancel={() => setView('home')} onSettings={() => setView('settings')} />}
+              {view === 'leave' && <Leave rows={rows ?? []} activity={activity} onChanged={load} onCancel={() => setView('home')} onBlocks={() => setView('blocks')} />}
             </div>
           </>
         )}
@@ -441,13 +441,9 @@ function MyPosts() {
   )
 }
 
-// ---------------------------------------------------------------- 설정
+// ---------------------------------------------------------------- 차단한 이웃
 
-function Settings() {
-  const showLabels = useApp((s) => s.showLabels)
-  const setShowLabels = useApp((s) => s.setShowLabels)
-  const favorites = useApp((s) => s.favorites) ?? []
-  const toggleFavorite = useApp((s) => s.toggleFavorite)
+function Blocks() {
   const status = useApp((s) => s.status)
   const setStatus = useApp((s) => s.setStatus)
   const [blocks, setBlocks] = useState<{ id: string; nickname: string }[] | null>(null)
@@ -466,52 +462,23 @@ function Settings() {
   }
   return (
     <div className="pf-settings">
-      <section>
-        <label className="pf-switch">
-          <span>
-            <b>빌딩 이름표 보이기</b>
-            <small>마을 빌딩 위의 기업명·등락률</small>
-          </span>
-          <input type="checkbox" role="switch" checked={showLabels} onChange={(e) => setShowLabels(e.target.checked)} />
-        </label>
-      </section>
-      <section>
-        <h3>내 빌딩 (즐겨찾기)</h3>
-        <p className="pf-hint">★ 표시한 빌딩이 마을 아래 바로가기에 나와요.</p>
-        <ul className="pf-favs">
-          {BUILDINGS.map((b) => {
-            const on = favorites.includes(b.id)
-            return (
-              <li key={b.id}>
-                <BrandBadge b={b} size={28} />
-                <span className="pf-fav-name">{b.name}</span>
-                <button className={`pf-star ${on ? 'on' : ''}`} aria-pressed={on} aria-label={`${b.name} 내 빌딩 ${on ? '빼기' : '추가'}`} onClick={() => toggleFavorite(b.id)}>
-                  <StarIcon on={on} size={20} />
-                </button>
-              </li>
-            )
-          })}
+      <p className="pf-hint">차단한 이웃의 소식·댓글·대화는 나에게 보이지 않아요.</p>
+      {blocks === null ? (
+        <p className="sub">불러오는 중…</p>
+      ) : blocks.length === 0 ? (
+        <p className="pf-hint">차단한 이웃이 없어요. 라운지의 ‘이웃’ 목록이나 소식·댓글의 ‘차단’으로 차단할 수 있어요.</p>
+      ) : (
+        <ul className="block-list">
+          {blocks.map((b) => (
+            <li key={b.id}>
+              {b.nickname}
+              <button className="link tiny" onClick={() => unblock(b.id)}>
+                차단 해제
+              </button>
+            </li>
+          ))}
         </ul>
-      </section>
-      <section id="pf-blocks">
-        <h3>차단한 이웃</h3>
-        {blocks === null ? (
-          <p className="sub">불러오는 중…</p>
-        ) : blocks.length === 0 ? (
-          <p className="pf-hint">차단한 이웃이 없어요. 라운지의 ‘이웃’ 목록이나 소식·댓글의 ‘차단’으로 차단할 수 있어요.</p>
-        ) : (
-          <ul className="block-list">
-            {blocks.map((b) => (
-              <li key={b.id}>
-                {b.nickname}
-                <button className="link tiny" onClick={() => unblock(b.id)}>
-                  차단 해제
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      )}
       {error && <p className="error">{error}</p>}
     </div>
   )
@@ -628,13 +595,13 @@ function Leave({
   activity,
   onChanged,
   onCancel,
-  onSettings,
+  onBlocks,
 }: {
   rows: { b: BuildingConfig; p: MyPrice }[]
   activity: MyActivity | null
   onChanged: () => void
   onCancel: () => void
-  onSettings: () => void
+  onBlocks: () => void
 }) {
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -737,11 +704,11 @@ function Leave({
           </div>
         )}
         <div className="pf-alt">
-          <button className="pf-alt-head" onClick={onSettings}>
+          <button className="pf-alt-head" onClick={onBlocks}>
             <UserBlockIcon />
             <span>
               <b>특정 이웃 차단</b>
-              <small>불편한 이웃의 소식·댓글·대화가 보이지 않아요. 설정에서 차단한 이웃을 관리해요.</small>
+              <small>불편한 이웃의 소식·댓글·대화가 보이지 않아요. ‘차단한 이웃’에서 관리해요.</small>
             </span>
             <ChevronRight size={18} />
           </button>
@@ -797,12 +764,6 @@ const ChatIcon = () => (
   <I>
     <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
     <path d="M8.5 12h0M12 12h0M15.5 12h0" />
-  </I>
-)
-const GearIcon = () => (
-  <I>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
   </I>
 )
 const ShieldIcon = () => (
