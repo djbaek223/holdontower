@@ -97,7 +97,9 @@ export function MyInfo({ onClose }: { onClose: () => void }) {
       <div className="pf-card">
         {view === 'home' ? (
           <>
-            <div className="pf-scroll">
+            {/* 키가 큰 화면에서는 위(프로필·활동·변경 배너)를 고정하고 "내 평단가"부터 스크롤 */}
+            <div className="pf-body">
+              <div className="pf-top">
               <header className="pf-head">
                 <Avatar look={look} />
                 <h2>{nickname}</h2>
@@ -110,6 +112,8 @@ export function MyInfo({ onClose }: { onClose: () => void }) {
               )}
               {activity && <ActivityCards a={activity} />}
               {prices && <MovesBanner prices={prices} />}
+              </div>
+              <div className="pf-scroll pf-under">
               <PriceSection rows={rows} onGo={go} />
               <nav className="pf-menu" aria-label="내 정보 메뉴">
                 <MenuRow icon={<ChatIcon />} title="내가 쓴 소식" sub="빌딩별로 내가 올린 소식을 보고, 수정·삭제할 수 있어요." onClick={() => setView('posts')} />
@@ -138,6 +142,7 @@ export function MyInfo({ onClose }: { onClose: () => void }) {
                   {error}
                 </p>
               )}
+              </div>
             </div>
             <footer className="pf-foot">
               <button className="pf-close" onClick={onClose}>
