@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useReleaseFocus } from '../lib/keyboardInset'
 import { api, ApiError, REACTIONS, type NewsComment, type NewsPost, type ReportReason } from '../lib/api'
 import { useApp } from '../store'
 import { COMMENT_MAX, NEWS_MAX, checkComment, checkNews, checkSourceUrl } from '../lib/moderation'
@@ -366,6 +367,8 @@ export function NewsPanel({
   onDelete?: (postId: number) => Promise<void>
   onClose: () => void
 }) {
+  const rootRef = useRef<HTMLElement>(null)
+  useReleaseFocus(rootRef)
   const [body, setBody] = useState('')
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -412,7 +415,7 @@ export function NewsPanel({
   }
 
   return (
-    <aside className="news-panel" role="dialog" aria-label={title}>
+    <aside ref={rootRef} className="news-panel" role="dialog" aria-label={title}>
       <header>
         <h2>{title}</h2>
         <button className="ghost small" onClick={onClose}>

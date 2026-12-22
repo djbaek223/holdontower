@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useReleaseFocus } from '../lib/keyboardInset'
 import { getBuilding, type BuildingConfig } from '../config/buildings'
 import { api, type NewsPost } from '../lib/api'
 import { floorText } from '../lib/floor'
@@ -133,6 +134,8 @@ const agoText = (ms: number) => {
 }
 
 function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  useReleaseFocus(rootRef)
   const session0 = useApp((s) => s.session)
   const nickname = useApp((s) => s.nickname) ?? ''
   const toLobby = useApp((s) => s.toLobby)
@@ -249,7 +252,7 @@ function Lounge({ b, floor }: { b: BuildingConfig; floor: number }) {
   }
 
   return (
-    <div className="lobby-screen lounge-screen" role="region" aria-label={`${b.name} ${label} 라운지`}>
+    <div ref={rootRef} className="lobby-screen lounge-screen" role="region" aria-label={`${b.name} ${label} 라운지`}>
       <LoungeScene
         nickname={nickname}
         myId={myId}

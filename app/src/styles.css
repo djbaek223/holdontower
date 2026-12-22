@@ -26,6 +26,13 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 로비·라운지가 떠 있는 동안 바탕도 로비 색으로: iOS 가 키보드를 내린 뒤 화면 아래에 잠깐 틈을 남겨도 하늘색 띠가 보이지 않게 */
+html:has(.lobby-screen),
+html:has(.lobby-screen) body,
+html:has(.lobby-screen) #root {
+  background: var(--page-bg, #f6eddf);
+}
+
 canvas {
   touch-action: none;
   display: block;
@@ -3219,6 +3226,46 @@ button.small {
   flex-direction: column;
   gap: 12px;
 }
+/* 내 정보 첫 화면: 위(프로필·활동·변경 배너) + 아래(내 평단가부터).
+   기본은 둘이 함께 스크롤되고, 키가 충분한 화면에서만 위를 고정해 아래만 스크롤한다
+   (낮은 휴대폰 화면에서 고정하면 스크롤할 칸이 너무 좁아진다) */
+.pf-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+.pf-top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 22px 0;
+}
+.pf-top > * {
+  flex-shrink: 0;
+}
+.pf-body > .pf-under {
+  flex: none;
+  overflow: visible;
+  padding-top: 12px;
+}
+@media (min-height: 780px) {
+  .pf-body {
+    overflow: hidden;
+  }
+  .pf-body > .pf-top {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--pf-line);
+  }
+  .pf-body > .pf-under {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
 .pf-card h3 {
   margin: 0;
   font-size: 16px;
@@ -3691,65 +3738,6 @@ button.small {
   flex-direction: column;
   gap: 8px;
 }
-.pf-switch {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: #fff;
-  border: 1px solid var(--pf-line);
-  border-radius: 14px;
-  cursor: pointer;
-}
-.pf-switch > span {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.pf-switch small {
-  font-size: 12.5px;
-  color: var(--pf-sub);
-}
-.pf-switch input {
-  width: 22px;
-  height: 22px;
-  accent-color: var(--pf-purple);
-}
-.pf-favs {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  background: #fff;
-  border: 1px solid var(--pf-line);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.pf-favs li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 6px 4px 12px;
-}
-.pf-favs li + li {
-  border-top: 1px solid #f1ece0;
-}
-.pf-favs .pf-fav-name {
-  flex: 1;
-  font-weight: 600;
-}
-.pf-star {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: none;
-  color: #cbd5e1;
-  cursor: pointer;
-}
-.pf-star.on {
-  color: #f59e0b;
-}
 
 /* 안내 문서 */
 .pf-doc h3 {
@@ -3972,6 +3960,9 @@ button.small {
 @media (max-width: 600px) {
   .pf-scroll {
     padding: 18px 16px 12px;
+  }
+  .pf-top {
+    padding: 18px 16px 0;
   }
   .pf-head h2 {
     font-size: 21px;
